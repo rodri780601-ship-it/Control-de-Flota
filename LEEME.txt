@@ -8,7 +8,7 @@ CÓMO ABRIRLA
 USUARIOS DE DEMOSTRACIÓN
   admin  / admin123   → Administrador (todos los privilegios)
   taller / taller123  → Mantenimiento
-  mrojas / piloto123  → Piloto socio (también jsoto, cfuentes, daraya, vmunoz, fcontreras)
+  mrojas / piloto123  → Piloto socio (también cfuentes, daraya, vmunoz, fcontreras)
   Cambie las contraseñas en «Pilotos y usuarios» antes de cargar datos reales.
 
 PERFILES

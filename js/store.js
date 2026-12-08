@@ -29,6 +29,14 @@ const DB = {
     const renames = { 'Presidente del Club': 'Andrés Valenzuela', 'Jefe de Mantenimiento': 'Ricardo Pérez' };
     let changed = false;
     d.users.forEach(u => { if (renames[u.nombre]) { u.nombre = renames[u.nombre]; changed = true; } });
+    // Se eliminó el perfil de demostración de piloto instructora (jsoto)
+    const inst = d.users.find(u => u.usuario === 'jsoto' && u.nombre === 'Javiera Soto');
+    if (inst) {
+      d.users = d.users.filter(u => u !== inst);
+      d.reservations = d.reservations.filter(r => r.pilotId !== inst.id);
+      d.transactions = d.transactions.filter(t => t.userId !== inst.id);
+      changed = true;
+    }
     if (changed) this.save();
   },
   reset() { this.s = Seed.build(); this.save(); },
@@ -266,7 +274,6 @@ const Seed = {
     s.users.push({ id: U.uid(), usuario: 'admin', pass: h('admin123'), rol: 'admin', nombre: 'Andrés Valenzuela', rut: '', email: 'avalenzuela@club.cl', telefono: '', licTipo: 'Piloto privado de avión', licNumero: '', licVence: dPlus(400), medClase: 'Clase 2', medVence: dPlus(300), horasTotales: 1250, habilitaciones: allIds, activo: true, vuela: true, socioDesde: '2008-03-01' });
     s.users.push({ id: U.uid(), usuario: 'taller', pass: h('taller123'), rol: 'mecanico', nombre: 'Ricardo Pérez', rut: '', email: 'taller@club.cl', telefono: '', habilitaciones: [], activo: true, horasTotales: 0 });
     const pilotDefs = [
-      ['jsoto', 'Javiera Soto', 'Piloto privado de avión', 'Instructora de vuelo', [CVA, CVB, CVC, CVD, CVE], 380, 2100, 210],
       ['mrojas', 'Martín Rojas', 'Piloto privado de avión', '', [CVA, CVB, CVC], 260, 160, 12],
       ['cfuentes', 'Camila Fuentes', 'Piloto comercial de avión', '', [CVA, CVC, CVD], 180, 900, 95],
       ['daraya', 'Diego Araya', 'Piloto privado de avión', '', [CVB, CVE], 90, 140, 240],
@@ -416,7 +423,7 @@ const Seed = {
       [0, Math.min(nowH + 2, 18), 2, CVB, 'vmunoz', 'confirmada', 'instruccion'],
       [1, 10, 3, CVC, 'cfuentes', 'confirmada', 'travesia', 'SCVM'],
       [2, 9, 2, CVB, 'daraya', 'pendiente', 'local'],
-      [3, 15, 2, CVA, 'jsoto', 'confirmada', 'chequeo'],
+      [3, 15, 2, CVA, 'mrojas', 'confirmada', 'chequeo'],
       [5, 9, 4, CVC, 'mrojas', 'pendiente', 'travesia', 'SCRG'],
       [5, 10, 2, CVE, 'daraya', 'confirmada', 'local'],
       [6, 11, 2, CVA, 'cfuentes', 'confirmada', 'local'],
