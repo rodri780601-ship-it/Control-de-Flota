@@ -5,7 +5,7 @@ const NAV = [
   { sec: 'Operación' },
   { r: 'panel', ico: '◎', t: 'Panel', roles: ['admin', 'mecanico', 'piloto'] },
   { r: 'vuelos', ico: '✈', t: 'Bitácora de vuelos', roles: ['admin', 'mecanico', 'piloto'] },
-  { r: 'reservas', ico: '📅', t: 'Reservas', roles: ['admin', 'mecanico', 'piloto'], badge: () => DB.s.reservations.filter(r => r.estado === 'pendiente').length, badgeRoles: ['admin'] },
+  { r: 'reservas', ico: '📅', t: 'Reservas', roles: ['admin', 'piloto'], badge: () => DB.s.reservations.filter(r => r.estado === 'pendiente').length, badgeRoles: ['admin'] },
   { sec: 'Flota' },
   { r: 'aeronaves', ico: '🛩', t: 'Aeronaves', roles: ['admin', 'mecanico', 'piloto'] },
   { r: 'mantenimiento', ico: '🔧', t: 'Mantenimiento', roles: ['admin', 'mecanico', 'piloto'], badge: () => DB.s.squawks.filter(q => q.estado === 'abierta').length, badgeRoles: ['admin', 'mecanico'] },

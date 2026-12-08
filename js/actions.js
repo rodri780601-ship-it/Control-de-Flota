@@ -502,13 +502,13 @@ const Actions = {
     const f = DB.s.flights.find(x => x.id === d.id);
     const ac = DB.ac(f.aircraftId);
     App.modal(`Vuelo ${ac.matricula} · ${U.fmtDate(f.fecha)}`, `<dl class="dl">
-      <dt>Piloto</dt><dd>${U.esc(DB.userName(f.pilotId))}</dd><dt>Ruta</dt><dd>${U.esc(f.origen)} → ${U.esc(f.destino)} · ${U.esc((RES_TIPOS.find(t => t[0] === f.tipo) || [, f.tipo || ''])[1])}</dd>
+      ${App.isMec ? '' : `<dt>Piloto</dt><dd>${U.esc(DB.userName(f.pilotId))}</dd>`}<dt>Ruta</dt><dd>${U.esc(f.origen)} → ${U.esc(f.destino)} · ${U.esc((RES_TIPOS.find(t => t[0] === f.tipo) || [, f.tipo || ''])[1])}</dd>
       <dt>Horómetro</dt><dd>${U.num(f.hobbsIni)} → ${U.num(f.hobbsFin)} (${U.num(f.hobbsFin - f.hobbsIni)} h)</dd><dt>Tacómetro</dt><dd>${U.num(f.tachIni)} → ${U.num(f.tachFin)} (${U.num(f.tachFin - f.tachIni)} h)</dd>
       <dt>Aterrizajes</dt><dd>${f.aterrizajes}</dd>
       <dt>Combustible</dt><dd>Cargado ${U.int(f.combCargadoL)} L · remanente ${f.combRemanenteL != null ? U.int(f.combRemanenteL) + ' L' : 'no informado'}</dd>
       <dt>Consumo</dt><dd>${U.int(f.consumidoL)} L${f.consumoLh ? ` · ${U.num(f.consumoLh)} L/h` : ' (estimado)'}</dd>
       <dt>Aceite agregado</dt><dd>${U.num(f.aceiteQt)} qt</dd><dt>Novedades</dt><dd>${U.esc(f.novedades || 'Sin novedad')}</dd>
-      ${App.isPilot && f.pilotId !== App.me.id ? '' : `<dt>Cargo</dt><dd>${U.money(f.costo)}</dd>`}</dl>
+      ${(App.isPilot && f.pilotId !== App.me.id) || App.isMec ? '' : `<dt>Cargo</dt><dd>${U.money(f.costo)}</dd>`}</dl>
       <div class="form-actions"><button class="btn" data-action="close-modal">Cerrar</button></div>`, 'sm');
   },
 
@@ -935,8 +935,11 @@ const Actions = {
   'export-flights'() { Actions.exportFlights(App.isPilot ? DB.s.flights.filter(f => f.pilotId === App.me.id) : DB.s.flights); },
   'export-flights-all'() { Actions.exportFlights(DB.s.flights); },
   exportFlights(list) {
-    U.csv([['Fecha', 'Aeronave', 'Piloto', 'Tipo', 'Origen', 'Destino', 'Horómetro inicial', 'Horómetro final', 'Horas de horómetro', 'Tach inicial', 'Tach final', 'Horas tach', 'Aterrizajes', 'Comb. cargado L', 'Origen comb.', 'Remanente L', 'Consumido L', 'L/h', 'Aceite qt', 'Cargo $', 'Novedades'],
-      ...list.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(f => [f.fecha, DB.acName(f.aircraftId), DB.userName(f.pilotId), f.tipo, f.origen, f.destino, f.hobbsIni, f.hobbsFin, U.round(f.hobbsFin - f.hobbsIni, 1), f.tachIni, f.tachFin, U.round(f.tachFin - f.tachIni, 1), f.aterrizajes, f.combCargadoL, f.combOrigen, f.combRemanenteL ?? '', f.consumidoL, f.consumoLh, f.aceiteQt, f.costo, f.novedades || ''])], `vuelos_${U.today()}.csv`);
+    const rows = [['Fecha', 'Aeronave', 'Piloto', 'Tipo', 'Origen', 'Destino', 'Horómetro inicial', 'Horómetro final', 'Horas de horómetro', 'Tach inicial', 'Tach final', 'Horas tach', 'Aterrizajes', 'Comb. cargado L', 'Origen comb.', 'Remanente L', 'Consumido L', 'L/h', 'Aceite qt', 'Cargo $', 'Novedades'],
+      ...list.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(f => [f.fecha, DB.acName(f.aircraftId), DB.userName(f.pilotId), f.tipo, f.origen, f.destino, f.hobbsIni, f.hobbsFin, U.round(f.hobbsFin - f.hobbsIni, 1), f.tachIni, f.tachFin, U.round(f.tachFin - f.tachIni, 1), f.aterrizajes, f.combCargadoL, f.combOrigen, f.combRemanenteL ?? '', f.consumidoL, f.consumoLh, f.aceiteQt, f.costo, f.novedades || ''])];
+    // El perfil de mantenimiento no ve los cargos ni los pilotos
+    if (App.isMec) rows.forEach(r => { r.splice(r.length - 2, 1); r.splice(2, 1); });
+    U.csv(rows, `vuelos_${U.today()}.csv`);
   },
   'export-maint'() {
     U.csv([['Fecha', 'Aeronave', 'Tipo', 'Descripción', 'Tach', 'CMA', 'OT', 'Días fuera', 'Costo $'],

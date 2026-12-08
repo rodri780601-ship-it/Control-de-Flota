@@ -40,10 +40,11 @@ const Views = {
       kpis = `
         <div class="card kpi link accent" data-action="go" data-href="#/aeronaves"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">${s.aircraft.length - oper} fuera de servicio</div></div>
         <div class="card kpi link" data-action="go" data-href="#/vuelos"><div class="label">Horas voladas este mes</div><div class="value">${U.num(hMes)}</div><div class="sub">${flMes.length} vuelos</div></div>
-        <div class="card kpi link" data-action="go" data-href="#/reservas"><div class="label">Reservas hoy</div><div class="value">${resHoy.length}</div><div class="sub">${pendRes} pendiente(s) de aprobación</div></div>
+        ${App.isAdmin ? `<div class="card kpi link" data-action="go" data-href="#/reservas"><div class="label">Reservas hoy</div><div class="value">${resHoy.length}</div><div class="sub">${pendRes} pendiente(s) de aprobación</div></div>`
+          : `<div class="card kpi link" data-action="go" data-href="#/mantenimiento"><div class="label">Tareas vencidas / próximas</div><div class="value">${s.maintItems.filter(i => DB.itemStatus(i).estado === 'vencido').length} / ${s.maintItems.filter(i => DB.itemStatus(i).estado === 'proximo').length}</div><div class="sub">Programa de mantenimiento</div></div>`}
         <div class="card kpi link" data-action="go" data-href="#/combustible"><div class="label">AVGAS en estanque</div><div class="value">${U.int(s.fuelStock.litros)} L</div><div class="sub">${sq} novedad(es) técnica(s) abierta(s)</div></div>`;
-      side = `<div class="card"><div class="card-head"><h3>Reservas de hoy</h3><a href="#/reservas">Calendario →</a></div>
-        ${resHoy.length ? resHoy.map(r => this.resLine(r)).join('') : '<div class="empty">Sin reservas para hoy.</div>'}</div>`;
+      side = App.isAdmin ? `<div class="card"><div class="card-head"><h3>Reservas de hoy</h3><a href="#/reservas">Calendario →</a></div>
+        ${resHoy.length ? resHoy.map(r => this.resLine(r)).join('') : '<div class="empty">Sin reservas para hoy.</div>'}</div>` : '';
     }
 
     const html = `
@@ -51,11 +52,11 @@ const Views = {
       <div class="grid g3 section">
         <div class="span2">
           <div class="card-head"><h3>Estado de la flota</h3><a href="#/aeronaves">Ver aeronaves →</a></div>
-          <div class="fleet">${s.aircraft.map(a => this.acCard(a, App.isAdmin)).join('')}</div>
+          <div class="fleet">${s.aircraft.map(a => this.acCard(a, !App.isPilot)).join('')}</div>
         </div>
         <div>
           ${side}
-          <div class="card section"><div class="card-head"><h3>Alertas</h3><span class="badge ${alerts.some(a => a.nivel === 'danger') ? 'b-danger' : 'b-ok'}">${alerts.length}</span></div>
+          <div class="card ${side ? 'section' : ''}"><div class="card-head"><h3>Alertas</h3><span class="badge ${alerts.some(a => a.nivel === 'danger') ? 'b-danger' : 'b-ok'}">${alerts.length}</span></div>
             <div class="alert-list">${alerts.length ? alerts.map(a => `<a class="alert ${a.nivel}" href="${a.link}"><b>${U.esc(a.area)}</b><span>${U.esc(a.texto)}</span></a>`).join('') : '<div class="empty">Sin alertas. Todo en orden ✔</div>'}</div>
           </div>
           <div class="card section"><div class="card-head"><h3>Avisos del club</h3><a href="#/avisos">Todos →</a></div>
@@ -220,7 +221,8 @@ const Views = {
     let list = DB.s.flights.filter(x => (f.mes === 'todo' || x.fecha.slice(0, 7) === month));
     if (f.ac) list = list.filter(x => x.aircraftId === f.ac);
     if (App.isPilot) list = list.filter(x => x.pilotId === App.me.id);
-    else if (f.pil) list = list.filter(x => x.pilotId === f.pil);
+    else if (f.pil && !App.isMec) list = list.filter(x => x.pilotId === f.pil);
+    const showPil = !App.isPilot && !App.isMec; // el piloto solo ve sus vuelos; mantenimiento no ve pilotos
     list.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.hobbsIni - a.hobbsIni);
     const tot = list.reduce((t, x) => ({ h: t.h + (x.hobbsFin - x.hobbsIni), tach: t.tach + (x.tachFin - x.tachIni), at: t.at + (x.aterrizajes || 0), l: t.l + (x.combCargadoL || 0), q: t.q + (x.aceiteQt || 0), c: t.c + (x.costo || 0) }), { h: 0, tach: 0, at: 0, l: 0, q: 0, c: 0 });
     const months = [...new Set(DB.s.flights.map(x => x.fecha.slice(0, 7)))].sort().reverse();
@@ -229,16 +231,16 @@ const Views = {
       const ac = DB.ac(x.aircraftId);
       const last = ac && Math.abs(ac.hobbs - x.hobbsFin) < 0.05;
       return `<tr><td class="nowrap">${U.fmtDate(x.fecha)}</td><td><span class="dot" style="background:${ac ? ac.color : '#ccc'}"></span> <b>${U.esc(ac ? ac.matricula : '—')}</b></td>
-        ${App.isPilot ? '' : `<td>${U.esc(DB.userName(x.pilotId))}</td>`}<td class="nowrap">${U.esc(x.origen)} → ${U.esc(x.destino)}</td>
+        ${showPil ? `<td>${U.esc(DB.userName(x.pilotId))}</td>` : ''}<td class="nowrap">${U.esc(x.origen)} → ${U.esc(x.destino)}</td>
         <td class="num mono">${U.num(x.hobbsIni)} – ${U.num(x.hobbsFin)}</td><td class="num"><b>${U.num(x.hobbsFin - x.hobbsIni)}</b></td><td class="num">${U.num(x.tachFin - x.tachIni)}</td>
         <td class="num">${x.aterrizajes || 0}</td><td class="num">${x.combCargadoL ? U.int(x.combCargadoL) + ' L' : '—'}</td><td class="num">${x.consumoLh ? U.num(x.consumoLh) : '—'}</td>
-        <td class="num">${x.aceiteQt ? U.num(x.aceiteQt) : '—'}</td><td class="num">${U.money(x.costo)}</td>
+        <td class="num">${x.aceiteQt ? U.num(x.aceiteQt) : '—'}</td>${App.isMec ? '' : `<td class="num">${U.money(x.costo)}</td>`}
         <td><div class="actions"><button class="btn btn-sm" data-action="flight-view" data-id="${x.id}">Ver</button>${App.isAdmin && last ? `<button class="btn btn-sm btn-danger" data-action="flight-del" data-id="${x.id}" title="Solo se puede anular el último vuelo de cada aeronave">Anular</button>` : ''}</div></td></tr>`;
     });
     const html = `<div class="toolbar">
         <select id="vfMes"><option value="todo" ${f.mes === 'todo' ? 'selected' : ''}>Todos los meses</option>${months.map(m => `<option value="${m}" ${m === month && f.mes !== 'todo' ? 'selected' : ''}>${U.monthName(+m.slice(5) - 1)} ${m.slice(0, 4)}</option>`).join('')}</select>
         <select id="vfAc"><option value="">Todas las aeronaves</option>${DB.s.aircraft.map(a => `<option value="${a.id}" ${f.ac === a.id ? 'selected' : ''}>${a.matricula}</option>`).join('')}</select>
-        ${App.isPilot ? '' : `<select id="vfPil"><option value="">Todos los pilotos</option>${DB.pilots().map(u => `<option value="${u.id}" ${f.pil === u.id ? 'selected' : ''}>${U.esc(u.nombre)}</option>`).join('')}</select>`}
+        ${!showPil ? '' : `<select id="vfPil"><option value="">Todos los pilotos</option>${DB.pilots().map(u => `<option value="${u.id}" ${f.pil === u.id ? 'selected' : ''}>${U.esc(u.nombre)}</option>`).join('')}</select>`}
         <span class="spacer"></span>
         <button class="btn" data-action="export-flights">⬇ CSV</button>
         ${App.isMec ? '' : '<button class="btn btn-accent" data-action="flight-new">+ Registrar vuelo</button>'}
@@ -249,7 +251,7 @@ const Views = {
         <div class="card kpi"><div class="label">Aterrizajes</div><div class="value">${tot.at}</div></div>
         <div class="card kpi"><div class="label">Combustible cargado</div><div class="value">${U.int(tot.l)} L</div><div class="sub">Aceite agregado: ${U.num(tot.q)} qt</div></div>
       </div>
-      <div class="card section">${App.table(['Fecha', 'Aeronave', ...(App.isPilot ? [] : ['Piloto']), 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'Comb.', c: 'num' }, { t: 'L/h', c: 'num' }, { t: 'Aceite qt', c: 'num' }, { t: 'Cargo', c: 'num' }, ''], rows, 'No hay vuelos registrados en este período.')}</div>
+      <div class="card section">${App.table(['Fecha', 'Aeronave', ...(showPil ? ['Piloto'] : []), 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'Comb.', c: 'num' }, { t: 'L/h', c: 'num' }, { t: 'Aceite qt', c: 'num' }, ...(App.isMec ? [] : [{ t: 'Cargo', c: 'num' }]), ''], rows, 'No hay vuelos registrados en este período.')}</div>
       <div class="card section"><div class="card-head"><h3>¿Qué significa cada columna?</h3></div>
         <dl class="dl small">
           <dt>Horómetro</dt><dd>Lectura del horómetro (Hobbs) al inicio y al final del vuelo. Mide el tiempo real con el motor encendido: una hora de reloj es una hora de horómetro.</dd>
@@ -259,7 +261,7 @@ const Views = {
           <dt>Comb.</dt><dd>Litros de combustible cargados para el vuelo.</dd>
           <dt>L/h</dt><dd>Consumo real de combustible en litros por hora, calculado con el combustible al inicio menos el remanente informado al terminar.</dd>
           <dt>Aceite qt</dt><dd>Aceite agregado en el vuelo, en cuartos de galón (1 qt ≈ 0,95 L).</dd>
-          <dt>Cargo</dt><dd>Monto cobrado al piloto por el vuelo según la tarifa de la aeronave, más el combustible si corresponde.</dd>
+          ${App.isMec ? '' : `<dt>Cargo</dt><dd>Monto cobrado al piloto por el vuelo según la tarifa de la aeronave, más el combustible si corresponde.</dd>`}
         </dl></div>`;
     return {
       title: 'Bitácora de vuelos', html,
@@ -642,7 +644,7 @@ const Views = {
     const exp = [['vuelos', '✈', 'Vuelos', 'Horas, pilotos y detalle de cada vuelo'], ['mant', '🔧', 'Mantenimiento', 'Estado, programa, novedades y costos'],
       ['comb', '⛽', 'Combustible', 'Consumo, cargas y compras de AVGAS'], ['res', '📅', 'Reservas', 'Uso por aeronave, piloto y detalle']];
     const html = `<div class="toolbar"><select id="repN">${[[3, 'Últimos 3 meses'], [6, 'Últimos 6 meses'], [12, 'Últimos 12 meses']].map(([v, l]) => `<option value="${v}" ${n == v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="spacer"></span>
-        <div class="pdf-group"><span class="pdf-label">Descargar PDF</span>${exp.map(([k, ico, t, sub]) => `<button class="btn" data-action="pdf-report" data-k="${k}" title="${sub} · últimos ${n} meses">${ico} ${t}</button>`).join('')}</div>
+        <div class="pdf-group"><span class="pdf-label">Descargar PDF</span>${exp.filter(([k]) => k !== 'res' || App.isAdmin).map(([k, ico, t, sub]) => `<button class="btn" data-action="pdf-report" data-k="${k}" title="${sub} · últimos ${n} meses">${ico} ${t}</button>`).join('')}</div>
         <button class="btn" onclick="window.print()">🖨 Imprimir</button></div>
       <div class="grid g4">
         <div class="card kpi link accent" data-action="rep-kpi" data-k="horas"><div class="label">Horas voladas</div><div class="value">${U.num(totH)}</div><div class="sub">${fl.length} vuelos</div></div>
