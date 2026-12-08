@@ -66,6 +66,8 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .demo-users summary { cursor: pointer; color: var(--ink-2); }
 .demo-users table { width: 100%; margin-top: 8px; border-collapse: collapse; }
 .demo-users td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.demo-users tr[data-demo-user] { cursor: pointer; }
+.demo-users tr[data-demo-user]:hover td { background: var(--line); }
 .form-error { color: var(--danger); font-size: 13px; min-height: 1em; }
 
 /* ---------- Marca ---------- */

@@ -23,7 +23,7 @@ MÓDULOS
   · Reservas en vista Día / Semana / Lista, con control de choques de horario, aprobación,
     bloqueo automático si la aeronave no está aeronavegable o el piloto no está habilitado,
     tiene licencia/médico vencido o supera el límite de deuda.
-  · Bitácora de vuelos: Hobbs, tacómetro, aterrizajes, combustible cargado y remanente,
+  · Bitácora de vuelos: horómetro, tacómetro, aterrizajes, combustible cargado y remanente,
     aceite agregado y novedades. Actualiza horas, TSO de motor y hélice, combustible a bordo,
     estanque del club y cuenta del piloto.
   · Mantenimiento: programa por horas y/o meses (lo que ocurra primero), proyección de fechas
@@ -32,7 +32,7 @@ MÓDULOS
   · Combustible: nivel a bordo por aeronave, autonomía, consumo real vs nominal, estanque del
     club, compras de AVGAS y mediciones con varilla.
   · Aceite: reposiciones y cambios, consumo qt/h desde el último cambio con alerta de exceso.
-  · Cuentas de socios: cargos por vuelo (tarifa húmeda o seca, por Hobbs o tacómetro),
+  · Cuentas de socios: cargos por vuelo (tarifa húmeda o seca, por horómetro o tacómetro),
     reembolsos de combustible externo, cuotas sociales, pagos y estado de cuenta.
   · Reportes con gráficos y exportación CSV (Excel). Avisos para los socios.
   · Configuración, respaldo/restauración JSON y registro de actividad.

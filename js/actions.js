@@ -189,7 +189,7 @@ const Actions = {
     const myRes = DB.s.reservations.filter(r => r.estado === 'confirmada' && (App.isAdmin || r.pilotId === App.me.id) && r.inicio.slice(0, 10) <= U.today() && r.inicio.slice(0, 10) >= U.isoDate(U.addDays(U.today(), -7)));
     App.formModal({
       title: 'Registrar vuelo',
-      top: `<div class="msg info">Registre los valores de Hobbs y tacómetro al terminar, el combustible cargado y el remanente medido. Así se actualizan las horas de la aeronave, los mantenimientos y su cuenta.</div>`,
+      top: `<div class="msg info">Registre los valores de horómetro y tacómetro al terminar, el combustible cargado y el remanente medido. Así se actualizan las horas de la aeronave, los mantenimientos y su cuenta.</div>`,
       fields: [
         { n: 'reservaId', l: 'Reserva asociada', t: 'select', o: [['', '— Sin reserva —']].concat(myRes.map(r => [r.id, `${DB.acName(r.aircraftId)} · ${U.fmtDT(r.inicio)} · ${DB.userName(r.pilotId)}`])), v: res ? res.id : '' },
         { n: 'aircraftId', l: 'Aeronave', t: 'select', o: App.acOptions(), v: acId, req: 1 },
@@ -199,8 +199,8 @@ const Actions = {
         { n: 'origen', l: 'Origen', v: DB.cfg.aerodromo, req: 1 },
         { n: 'destino', l: 'Destino', v: res ? res.destino : DB.cfg.aerodromo, req: 1 },
         { t: 'sec', l: 'Horas' },
-        { n: 'hobbsIni', l: 'Hobbs inicial', t: 'number', step: '0.1', v: ac0.hobbs, req: 1, ro: !App.isAdmin, hint: App.isAdmin ? '' : 'Último valor registrado' },
-        { n: 'hobbsFin', l: 'Hobbs final', t: 'number', step: '0.1', req: 1 },
+        { n: 'hobbsIni', l: 'Horómetro inicial', t: 'number', step: '0.1', v: ac0.hobbs, req: 1, ro: !App.isAdmin, hint: App.isAdmin ? '' : 'Último valor registrado' },
+        { n: 'hobbsFin', l: 'Horómetro final', t: 'number', step: '0.1', req: 1 },
         { n: 'tachIni', l: 'Tacómetro inicial', t: 'number', step: '0.1', v: ac0.tach, req: 1, ro: !App.isAdmin },
         { n: 'tachFin', l: 'Tacómetro final', t: 'number', step: '0.1', req: 1 },
         { n: 'aterrizajes', l: 'Aterrizajes', t: 'number', min: 0, v: 1, req: 1 },
@@ -249,7 +249,7 @@ const Actions = {
           const ini = Math.min(ac.combCapL, ac.combActualL + (d.combCargadoL || 0));
           const cons = d.combRemanenteL != null ? ini - d.combRemanenteL : ac.consumoLh * h;
           const c = Actions.flightCharges(ac, base, d);
-          document.getElementById('flSummary').innerHTML = `<div class="msg info"><b>Resumen:</b> ${U.num(h)} h Hobbs · ${U.num(t)} h tach · consumo ${U.int(cons)} L (${U.num(cons / h)} L/h${d.combRemanenteL == null ? ', estimado' : ''}) · cargo ${U.money(c.vuelo)}${c.comb ? ' + combustible ' + U.money(c.comb) : ''}${c.reembolso ? ' · reembolso ' + U.money(c.reembolso) : ''}</div>`;
+          document.getElementById('flSummary').innerHTML = `<div class="msg info"><b>Resumen:</b> ${U.num(h)} h horómetro · ${U.num(t)} h tach · consumo ${U.int(cons)} L (${U.num(cons / h)} L/h${d.combRemanenteL == null ? ', estimado' : ''}) · cargo ${U.money(c.vuelo)}${c.comb ? ' + combustible ' + U.money(c.comb) : ''}${c.reembolso ? ' · reembolso ' + U.money(c.reembolso) : ''}</div>`;
         } else document.getElementById('flSummary').innerHTML = '';
       },
       onSubmit(d) { return Actions.saveFlight(d); }
@@ -271,10 +271,10 @@ const Actions = {
     const pilotId = App.isAdmin ? d.pilotId : App.me.id;
     const pilot = DB.user(pilotId);
     if (!pilot) errors.push('Seleccione el piloto');
-    if (d.hobbsFin == null || d.hobbsFin <= d.hobbsIni) errors.push('El Hobbs final debe ser mayor que el inicial');
+    if (d.hobbsFin == null || d.hobbsFin <= d.hobbsIni) errors.push('El horómetro final debe ser mayor que el inicial');
     if (d.tachFin == null || d.tachFin < d.tachIni) errors.push('El tacómetro final no puede ser menor que el inicial');
     if (d.hobbsFin - d.hobbsIni > 14) errors.push('Más de 14 horas en un solo registro: revise los valores');
-    if (!App.isAdmin && Math.abs(d.hobbsIni - ac.hobbs) > 0.05) errors.push('El Hobbs inicial no coincide con el último registrado. Avise al administrador.');
+    if (!App.isAdmin && Math.abs(d.hobbsIni - ac.hobbs) > 0.05) errors.push('El horómetro inicial no coincide con el último registrado. Avise al administrador.');
     if (d.fecha > U.today()) errors.push('La fecha del vuelo no puede ser futura');
     const cargado = Number(d.combCargadoL) || 0;
     if (cargado > ac.combCapL - ac.combActualL + 5) errors.push(`La carga (${cargado} L) supera el espacio libre en estanques (${U.int(ac.combCapL - ac.combActualL)} L). Registre primero una medición si el nivel real es distinto.`);
@@ -325,7 +325,7 @@ const Actions = {
     const ac = DB.ac(f.aircraftId);
     App.modal(`Vuelo ${ac.matricula} · ${U.fmtDate(f.fecha)}`, `<dl class="dl">
       <dt>Piloto</dt><dd>${U.esc(DB.userName(f.pilotId))}</dd><dt>Ruta</dt><dd>${U.esc(f.origen)} → ${U.esc(f.destino)} · ${U.esc((RES_TIPOS.find(t => t[0] === f.tipo) || [, f.tipo || ''])[1])}</dd>
-      <dt>Hobbs</dt><dd>${U.num(f.hobbsIni)} → ${U.num(f.hobbsFin)} (${U.num(f.hobbsFin - f.hobbsIni)} h)</dd><dt>Tacómetro</dt><dd>${U.num(f.tachIni)} → ${U.num(f.tachFin)} (${U.num(f.tachFin - f.tachIni)} h)</dd>
+      <dt>Horómetro</dt><dd>${U.num(f.hobbsIni)} → ${U.num(f.hobbsFin)} (${U.num(f.hobbsFin - f.hobbsIni)} h)</dd><dt>Tacómetro</dt><dd>${U.num(f.tachIni)} → ${U.num(f.tachFin)} (${U.num(f.tachFin - f.tachIni)} h)</dd>
       <dt>Aterrizajes</dt><dd>${f.aterrizajes}</dd>
       <dt>Combustible</dt><dd>A bordo ${U.int(f.combAntesL)} L + cargado ${U.int(f.combCargadoL)} L = ${U.int(f.combInicialL)} L · remanente ${f.combRemanenteL != null ? U.int(f.combRemanenteL) + ' L' : 'no informado'}</dd>
       <dt>Consumo</dt><dd>${U.int(f.consumidoL)} L${f.consumoLh ? ` · ${U.num(f.consumoLh)} L/h` : ' (estimado)'}</dd>
@@ -372,7 +372,7 @@ const Actions = {
         { n: 'motor', l: 'Motor', v: v.motor }, { n: 'helice', l: 'Hélice', v: v.helice },
         { n: 'asientos', l: 'Plazas', t: 'number', v: v.asientos, min: 1 }, { n: 'color', l: 'Color en el calendario', t: 'color', v: v.color },
         { t: 'sec', l: 'Horas (registro actual)' },
-        { n: 'hobbs', l: 'Hobbs', t: 'number', step: '0.1', v: v.hobbs, req: 1 }, { n: 'tach', l: 'Tacómetro', t: 'number', step: '0.1', v: v.tach, req: 1 },
+        { n: 'hobbs', l: 'Horómetro', t: 'number', step: '0.1', v: v.hobbs, req: 1 }, { n: 'tach', l: 'Tacómetro', t: 'number', step: '0.1', v: v.tach, req: 1 },
         { n: 'horasFuselaje', l: 'Tiempo total fuselaje (h)', t: 'number', step: '0.1', v: v.horasFuselaje }, { n: 'motorTSO', l: 'Motor: horas desde overhaul (TSO)', t: 'number', step: '0.1', v: v.motorTSO },
         { n: 'motorTBO', l: 'Motor: TBO (h)', t: 'number', v: v.motorTBO }, { n: 'heliceTSO', l: 'Hélice: TSO (h)', t: 'number', step: '0.1', v: v.heliceTSO },
         { n: 'heliceTBO', l: 'Hélice: TBO (h)', t: 'number', v: v.heliceTBO },
@@ -758,7 +758,7 @@ const Actions = {
   'export-flights'() { Actions.exportFlights(App.isPilot ? DB.s.flights.filter(f => f.pilotId === App.me.id) : DB.s.flights); },
   'export-flights-all'() { Actions.exportFlights(DB.s.flights); },
   exportFlights(list) {
-    U.csv([['Fecha', 'Aeronave', 'Piloto', 'Tipo', 'Origen', 'Destino', 'Hobbs inicial', 'Hobbs final', 'Horas Hobbs', 'Tach inicial', 'Tach final', 'Horas tach', 'Aterrizajes', 'Comb. a bordo L', 'Comb. cargado L', 'Origen comb.', 'Remanente L', 'Consumido L', 'L/h', 'Aceite qt', 'Cargo $', 'Novedades'],
+    U.csv([['Fecha', 'Aeronave', 'Piloto', 'Tipo', 'Origen', 'Destino', 'Horómetro inicial', 'Horómetro final', 'Horas de horómetro', 'Tach inicial', 'Tach final', 'Horas tach', 'Aterrizajes', 'Comb. a bordo L', 'Comb. cargado L', 'Origen comb.', 'Remanente L', 'Consumido L', 'L/h', 'Aceite qt', 'Cargo $', 'Novedades'],
       ...list.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(f => [f.fecha, DB.acName(f.aircraftId), DB.userName(f.pilotId), f.tipo, f.origen, f.destino, f.hobbsIni, f.hobbsFin, U.round(f.hobbsFin - f.hobbsIni, 1), f.tachIni, f.tachFin, U.round(f.tachFin - f.tachIni, 1), f.aterrizajes, f.combAntesL, f.combCargadoL, f.combOrigen, f.combRemanenteL ?? '', f.consumidoL, f.consumoLh, f.aceiteQt, f.costo, f.novedades || ''])], `vuelos_${U.today()}.csv`);
   },
   'export-maint'() {

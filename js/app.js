@@ -4,8 +4,8 @@
 const NAV = [
   { sec: 'Operación' },
   { r: 'panel', ico: '◎', t: 'Panel', roles: ['admin', 'mecanico', 'piloto'] },
-  { r: 'reservas', ico: '📅', t: 'Reservas', roles: ['admin', 'mecanico', 'piloto'], badge: () => DB.s.reservations.filter(r => r.estado === 'pendiente').length, badgeRoles: ['admin'] },
   { r: 'vuelos', ico: '✈', t: 'Bitácora de vuelos', roles: ['admin', 'mecanico', 'piloto'] },
+  { r: 'reservas', ico: '📅', t: 'Reservas', roles: ['admin', 'mecanico', 'piloto'], badge: () => DB.s.reservations.filter(r => r.estado === 'pendiente').length, badgeRoles: ['admin'] },
   { sec: 'Flota' },
   { r: 'aeronaves', ico: '🛩', t: 'Aeronaves', roles: ['admin', 'mecanico', 'piloto'] },
   { r: 'mantenimiento', ico: '🔧', t: 'Mantenimiento', roles: ['admin', 'mecanico', 'piloto'], badge: () => DB.s.squawks.filter(q => q.estado === 'abierta').length, badgeRoles: ['admin', 'mecanico'] },
@@ -39,6 +39,13 @@ const App = {
     this.applyBranding();
     document.addEventListener('click', e => this.onClick(e));
     document.getElementById('loginForm').addEventListener('submit', e => { e.preventDefault(); this.login(e.target); });
+    document.querySelectorAll('[data-demo-user]').forEach(tr => tr.addEventListener('click', () => {
+      const f = document.getElementById('loginForm');
+      f.usuario.value = tr.dataset.demoUser;
+      f.pass.value = tr.dataset.demoPass;
+      document.getElementById('loginError').textContent = '';
+      f.querySelector('button[type="submit"]').focus();
+    }));
     document.getElementById('menuBtn').addEventListener('click', () => this.toggleMenu());
     document.getElementById('scrim').addEventListener('click', () => this.toggleMenu(false));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeModal(); });

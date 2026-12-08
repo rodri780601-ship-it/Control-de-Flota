@@ -51,7 +51,7 @@ const Views = {
       <div class="grid g3 section">
         <div class="span2">
           <div class="card-head"><h3>Estado de la flota</h3><a href="#/aeronaves">Ver aeronaves →</a></div>
-          <div class="fleet">${s.aircraft.map(a => this.acCard(a)).join('')}</div>
+          <div class="fleet">${s.aircraft.map(a => this.acCard(a, App.isAdmin)).join('')}</div>
         </div>
         <div>
           ${side}
@@ -66,8 +66,9 @@ const Views = {
     return { title: 'Panel', html };
   },
 
-  acCard(ac) {
+  acCard(ac, compact = false) {
     const st = DB.aircraftStatus(ac);
+    const full = !compact; // versión resumida: sin combustible, aceite ni próxima reserva
     const items = DB.s.maintItems.filter(i => i.aircraftId === ac.id).map(i => ({ i, st: DB.itemStatus(i) }));
     const byH = items.filter(x => x.st.remH !== null).sort((a, b) => a.st.remH - b.st.remH)[0];
     const next = DB.s.reservations.filter(r => r.aircraftId === ac.id && r.fin >= U.isoDT(new Date()) && ['pendiente', 'confirmada'].includes(r.estado)).sort((a, b) => a.inicio < b.inicio ? -1 : 1)[0];
@@ -81,18 +82,18 @@ const Views = {
       </div>
       <div class="ac-body">
         <div class="ac-stats">
-          <div class="ac-stat"><div class="l">Hobbs</div><div class="v">${U.num(ac.hobbs)}</div></div>
+          <div class="ac-stat"><div class="l">Horómetro</div><div class="v">${U.num(ac.hobbs)}</div></div>
           <div class="ac-stat"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
           <div class="ac-stat"><div class="l">Motor TSO</div><div class="v">${U.int(ac.motorTSO)}</div></div>
         </div>
-        <div>
+        ${full ? `<div>
           <div class="ac-row"><span>⛽ Combustible a bordo</span><b>${U.int(ac.combActualL)} / ${U.int(ac.combCapL)} L · ${U.num(autonomia)} h</b></div>
           ${App.gauge(ac.combActualL, ac.combCapL)}
-        </div>
+        </div>` : ''}
         ${byH ? `<div><div class="ac-row"><span>🔧 ${U.esc(byH.i.nombre)}</span><b>${byH.st.remH <= 0 ? 'VENCIDO' : U.num(byH.st.remH) + ' h'}</b></div>
           ${App.progress(pctM, byH.st.estado === 'vencido' ? 'danger' : byH.st.estado === 'proximo' ? 'warn' : '')}</div>` : ''}
-        <div class="ac-row"><span>🛢 Aceite</span><b>${U.num(oil.rate, 2)} qt/h · ${U.num(oil.horas)} h desde cambio</b></div>
-        <div class="ac-row"><span>📅 Próxima reserva</span><b>${next ? U.fmtDT(next.inicio) + ' · ' + U.esc(DB.userName(next.pilotId).split(' ')[0]) : '—'}</b></div>
+        ${full ? `<div class="ac-row"><span>🛢 Aceite</span><b>${U.num(oil.rate, 2)} qt/h · ${U.num(oil.horas)} h desde cambio</b></div>
+        <div class="ac-row"><span>📅 Próxima reserva</span><b>${next ? U.fmtDT(next.inicio) + ' · ' + U.esc(DB.userName(next.pilotId).split(' ')[0]) : '—'}</b></div>` : ''}
         ${st.reasons.length || st.warnings.length ? `<div class="ac-alerts">${st.reasons.slice(0, 2).map(r => `<div style="color:var(--danger)">⛔ ${U.esc(r)}</div>`).join('')}${st.warnings.slice(0, 2).map(r => `<div style="color:var(--warn)">⚠ ${U.esc(r)}</div>`).join('')}</div>` : ''}
       </div>
     </div>`;
@@ -231,11 +232,11 @@ const Views = {
       </div>
       <div class="grid g4">
         <div class="card kpi"><div class="label">Vuelos</div><div class="value">${list.length}</div></div>
-        <div class="card kpi"><div class="label">Horas Hobbs</div><div class="value">${U.num(tot.h)}</div><div class="sub">Tacómetro: ${U.num(tot.tach)} h</div></div>
+        <div class="card kpi"><div class="label">Horas de horómetro</div><div class="value">${U.num(tot.h)}</div><div class="sub">Tacómetro: ${U.num(tot.tach)} h</div></div>
         <div class="card kpi"><div class="label">Aterrizajes</div><div class="value">${tot.at}</div></div>
         <div class="card kpi"><div class="label">Combustible cargado</div><div class="value">${U.int(tot.l)} L</div><div class="sub">Aceite agregado: ${U.num(tot.q)} qt</div></div>
       </div>
-      <div class="card section">${App.table(['Fecha', 'Aeronave', ...(App.isPilot ? [] : ['Piloto']), 'Ruta', { t: 'Hobbs', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'Comb.', c: 'num' }, { t: 'L/h', c: 'num' }, { t: 'Aceite qt', c: 'num' }, { t: 'Cargo', c: 'num' }, ''], rows, 'No hay vuelos registrados en este período.')}</div>`;
+      <div class="card section">${App.table(['Fecha', 'Aeronave', ...(App.isPilot ? [] : ['Piloto']), 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'Comb.', c: 'num' }, { t: 'L/h', c: 'num' }, { t: 'Aceite qt', c: 'num' }, { t: 'Cargo', c: 'num' }, ''], rows, 'No hay vuelos registrados en este período.')}</div>`;
     return {
       title: 'Bitácora de vuelos', html,
       after() {
@@ -251,7 +252,7 @@ const Views = {
       <td class="num">${U.num(a.hobbs)}</td><td class="num">${U.num(a.tach)}</td><td class="num">${U.num(a.horasFuselaje)}</td><td class="num">${U.int(a.motorTSO)} / ${U.int(a.motorTBO)}</td><td class="num">${U.money(a.tarifaHora)}</td><td>${App.acBadge(a)}</td></tr>`);
     const html = `<div class="toolbar"><span class="spacer"></span>${App.isAdmin ? '<button class="btn btn-accent" data-action="ac-new">+ Agregar aeronave</button>' : ''}</div>
       <div class="fleet">${DB.s.aircraft.map(a => this.acCard(a)).join('')}</div>
-      <div class="card section"><div class="card-head"><h3>Resumen técnico</h3></div>${App.table(['Matrícula', 'Modelo', 'Año', 'Motor', { t: 'Hobbs', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'TT fuselaje', c: 'num' }, { t: 'Motor TSO/TBO', c: 'num' }, { t: 'Tarifa/h', c: 'num' }, 'Estado'], rows)}</div>`;
+      <div class="card section"><div class="card-head"><h3>Resumen técnico</h3></div>${App.table(['Matrícula', 'Modelo', 'Año', 'Motor', { t: 'Horómetro', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'TT fuselaje', c: 'num' }, { t: 'Motor TSO/TBO', c: 'num' }, { t: 'Tarifa/h', c: 'num' }, 'Estado'], rows)}</div>`;
     return { title: 'Aeronaves', html };
   },
 
@@ -265,7 +266,7 @@ const Views = {
       ${App.sil('#f5b301')}
       <div><div class="ac-reg">${U.esc(ac.matricula)}</div><div class="muted">${U.esc(ac.fabricante)} ${U.esc(ac.modelo)} · ${ac.anio || ''} · ${ac.asientos} plazas</div><div style="margin-top:6px">${App.acBadge(ac)}</div></div>
       <div class="hero-stats">
-        <div class="hs"><div class="l">Hobbs</div><div class="v">${U.num(ac.hobbs)}</div></div>
+        <div class="hs"><div class="l">Horómetro</div><div class="v">${U.num(ac.hobbs)}</div></div>
         <div class="hs"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
         <div class="hs"><div class="l">Combustible</div><div class="v">${U.int(ac.combActualL)} L</div></div>
         <div class="hs"><div class="l">Tarifa</div><div class="v">${U.money(ac.tarifaHora)}</div></div>
@@ -298,7 +299,7 @@ const Views = {
           <dt>Tarifa</dt><dd>${U.money(ac.tarifaHora)} por hora ${ac.tarifaTipo === 'seca' ? 'seca (combustible aparte)' : 'húmeda (incluye combustible)'} · base ${DB.cfg.cobroBase}</dd>
           ${ac.notas ? `<dt>Notas</dt><dd>${U.esc(ac.notas)}</dd>` : ''}</dl></div>
         <div class="card"><div class="card-head"><h3>Horas y vida útil</h3></div>
-          <dl class="dl"><dt>Hobbs</dt><dd>${U.num(ac.hobbs)} h</dd><dt>Tacómetro</dt><dd>${U.num(ac.tach)} h</dd><dt>Tiempo total fuselaje</dt><dd>${U.num(ac.horasFuselaje)} h</dd>
+          <dl class="dl"><dt>Horómetro</dt><dd>${U.num(ac.hobbs)} h</dd><dt>Tacómetro</dt><dd>${U.num(ac.tach)} h</dd><dt>Tiempo total fuselaje</dt><dd>${U.num(ac.horasFuselaje)} h</dd>
           <dt>Uso promedio</dt><dd>${U.num(use)} h tach por mes (últimos 90 días)</dd></dl>
           <div class="section"><div class="ac-row"><span>Motor · TSO ${U.num(ac.motorTSO)} h de TBO ${U.int(ac.motorTBO)} h</span><b>${U.num(ac.motorTBO - ac.motorTSO)} h restantes</b></div>${App.progress(tboPct, tboPct >= 100 ? 'danger' : tboPct > 90 ? 'warn' : 'info')}</div>
           <div class="section"><div class="ac-row"><span>Hélice · TSO ${U.num(ac.heliceTSO)} h de TBO ${U.int(ac.heliceTBO)} h</span><b>${U.num(ac.heliceTBO - ac.heliceTSO)} h restantes</b></div>${App.progress(hPct, hPct >= 100 ? 'danger' : hPct > 90 ? 'warn' : 'info')}</div>
@@ -334,7 +335,7 @@ const Views = {
         <div class="card section"><div class="card-head"><h3>Registro de aceite</h3></div>${this.oilLogTable(logs)}</div>`;
     }
     if (tab === 'vuelos') {
-      body = `<div class="card">${App.table(['Fecha', 'Piloto', 'Ruta', { t: 'Hobbs', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'L/h', c: 'num' }, 'Novedades'],
+      body = `<div class="card">${App.table(['Fecha', 'Piloto', 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'L/h', c: 'num' }, 'Novedades'],
         flights.slice(0, 60).map(f => `<tr><td>${U.fmtDate(f.fecha)}</td><td>${U.esc(App.isPilot && f.pilotId !== App.me.id ? '—' : DB.userName(f.pilotId))}</td><td>${U.esc(f.origen)} → ${U.esc(f.destino)}</td><td class="num mono">${U.num(f.hobbsIni)}–${U.num(f.hobbsFin)}</td><td class="num">${U.num(f.hobbsFin - f.hobbsIni)}</td><td class="num">${U.num(f.tachFin - f.tachIni)}</td><td class="num">${f.aterrizajes}</td><td class="num">${U.num(f.consumoLh)}</td><td class="small">${U.esc(f.novedades || '')}</td></tr>`))}</div>`;
     }
     if (tab === 'nov') body = this.squawkTable(DB.s.squawks.filter(q => q.aircraftId === ac.id), true);
@@ -649,7 +650,7 @@ const Views = {
         { t: 'sec', l: 'Cobros' },
         { n: 'precioAvgas', l: 'Precio AVGAS por litro ($)', t: 'number', v: c.precioAvgas, min: 0 },
         { n: 'cuotaSocial', l: 'Cuota social mensual ($)', t: 'number', v: c.cuotaSocial, min: 0 },
-        { n: 'cobroBase', l: 'Horas que se cobran', t: 'select', v: c.cobroBase, o: [['hobbs', 'Hobbs'], ['tach', 'Tacómetro']] },
+        { n: 'cobroBase', l: 'Horas que se cobran', t: 'select', v: c.cobroBase, o: [['hobbs', 'Horómetro'], ['tach', 'Tacómetro']] },
         { n: 'limiteSaldo', l: 'Límite de saldo deudor ($)', t: 'number', v: c.limiteSaldo, min: 0 },
         { n: 'bloquearSaldo', l: 'Bloquear reservas si se supera el límite', t: 'checkbox', v: c.bloquearSaldo, full: 1 },
         { t: 'sec', l: 'Reservas' },
