@@ -20,10 +20,10 @@ const Views = {
       const mine = s.reservations.filter(r => r.pilotId === me.id && r.fin >= U.isoDT(new Date()) && ['pendiente', 'confirmada'].includes(r.estado)).sort((a, b) => a.inicio < b.inicio ? -1 : 1);
       const myH = s.flights.filter(f => f.pilotId === me.id && f.fecha >= U.isoDate(U.addDays(today, -90))).reduce((t, f) => t + (f.hobbsFin - f.hobbsIni), 0);
       kpis = `
-        <div class="card kpi accent"><div class="label">Mi saldo</div><div class="value">${U.money(bal)}</div><div class="sub">${bal < 0 ? 'Saldo deudor' : 'Al día'}</div></div>
-        <div class="card kpi"><div class="label">Mis horas (90 días)</div><div class="value">${U.num(myH)}</div><div class="sub">Totales: ${U.num(me.horasTotales)} h</div></div>
-        <div class="card kpi"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">Estado de la flota hoy</div></div>
-        <div class="card kpi"><div class="label">Próximas reservas</div><div class="value">${mine.length}</div><div class="sub">${mine[0] ? U.fmtDT(mine[0].inicio) : 'Sin reservas'}</div></div>`;
+        <div class="card kpi link accent" data-action="go" data-href="#/cuenta"><div class="label">Mi saldo</div><div class="value">${U.money(bal)}</div><div class="sub">${bal < 0 ? 'Saldo deudor' : 'Al día'}</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/vuelos"><div class="label">Mis horas (90 días)</div><div class="value">${U.num(myH)}</div><div class="sub">Totales: ${U.num(me.horasTotales)} h</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/aeronaves"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">Estado de la flota hoy</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/reservas"><div class="label">Próximas reservas</div><div class="value">${mine.length}</div><div class="sub">${mine[0] ? U.fmtDT(mine[0].inicio) : 'Sin reservas'}</div></div>`;
       side = `
         <div class="card"><div class="card-head"><h3>Acciones rápidas</h3></div>
           <div class="grid g2">
@@ -38,10 +38,10 @@ const Views = {
       const pendRes = s.reservations.filter(r => r.estado === 'pendiente').length;
       const sq = s.squawks.filter(q => q.estado === 'abierta').length;
       kpis = `
-        <div class="card kpi accent"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">${s.aircraft.length - oper} fuera de servicio</div></div>
-        <div class="card kpi"><div class="label">Horas voladas este mes</div><div class="value">${U.num(hMes)}</div><div class="sub">${flMes.length} vuelos</div></div>
-        <div class="card kpi"><div class="label">Reservas hoy</div><div class="value">${resHoy.length}</div><div class="sub">${pendRes} pendiente(s) de aprobación</div></div>
-        <div class="card kpi"><div class="label">AVGAS en estanque</div><div class="value">${U.int(s.fuelStock.litros)} L</div><div class="sub">${sq} novedad(es) técnica(s) abierta(s)</div></div>`;
+        <div class="card kpi link accent" data-action="go" data-href="#/aeronaves"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">${s.aircraft.length - oper} fuera de servicio</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/vuelos"><div class="label">Horas voladas este mes</div><div class="value">${U.num(hMes)}</div><div class="sub">${flMes.length} vuelos</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/reservas"><div class="label">Reservas hoy</div><div class="value">${resHoy.length}</div><div class="sub">${pendRes} pendiente(s) de aprobación</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/combustible"><div class="label">AVGAS en estanque</div><div class="value">${U.int(s.fuelStock.litros)} L</div><div class="sub">${sq} novedad(es) técnica(s) abierta(s)</div></div>`;
       side = `<div class="card"><div class="card-head"><h3>Reservas de hoy</h3><a href="#/reservas">Calendario →</a></div>
         ${resHoy.length ? resHoy.map(r => this.resLine(r)).join('') : '<div class="empty">Sin reservas para hoy.</div>'}</div>`;
     }
