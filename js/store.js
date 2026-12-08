@@ -161,7 +161,7 @@ const DB = {
     const isAdmin = !forUser || forUser.rol !== 'piloto';
     this.s.aircraft.forEach(ac => {
       const st = this.aircraftStatus(ac);
-      st.reasons.forEach(r => out.push({ nivel: 'danger', area: ac.matricula, texto: r, link: '#/aeronave/' + ac.id }));
+      st.reasons.forEach(r => out.push({ nivel: 'danger', area: ac.matricula, texto: r, link: isAdmin ? '#/aeronave/' + ac.id : '#/reservas' }));
       if (isAdmin) st.warnings.forEach(w => out.push({ nivel: 'warn', area: ac.matricula, texto: w, link: '#/aeronave/' + ac.id }));
     });
     const users = isAdmin ? this.s.users.filter(u => u.activo && u.rol !== 'mecanico') : [forUser];

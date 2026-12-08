@@ -7,10 +7,10 @@ const NAV = [
   { r: 'vuelos', ico: '✈', t: 'Bitácora de vuelos', roles: ['admin', 'mecanico', 'piloto'] },
   { r: 'reservas', ico: '📅', t: 'Reservas', roles: ['admin', 'piloto'], badge: () => DB.s.reservations.filter(r => r.estado === 'pendiente').length, badgeRoles: ['admin'] },
   { sec: 'Flota' },
-  { r: 'aeronaves', ico: '🛩', t: 'Aeronaves', roles: ['admin', 'mecanico', 'piloto'] },
-  { r: 'mantenimiento', ico: '🔧', t: 'Mantenimiento', roles: ['admin', 'mecanico', 'piloto'], badge: () => DB.s.squawks.filter(q => q.estado === 'abierta').length, badgeRoles: ['admin', 'mecanico'] },
-  { r: 'combustible', ico: '⛽', t: 'Combustible', roles: ['admin', 'mecanico', 'piloto'] },
-  { r: 'aceite', ico: '🛢', t: 'Aceite', roles: ['admin', 'mecanico', 'piloto'] },
+  { r: 'aeronaves', ico: '🛩', t: 'Aeronaves', roles: ['admin', 'mecanico'] },
+  { r: 'mantenimiento', ico: '🔧', t: 'Mantenimiento', roles: ['admin', 'mecanico'], badge: () => DB.s.squawks.filter(q => q.estado === 'abierta').length, badgeRoles: ['admin', 'mecanico'] },
+  { r: 'combustible', ico: '⛽', t: 'Combustible', roles: ['admin', 'mecanico'] },
+  { r: 'aceite', ico: '🛢', t: 'Aceite', roles: ['admin', 'mecanico'] },
   { sec: 'Club' },
   { r: 'pilotos', ico: '👥', t: 'Pilotos y usuarios', roles: ['admin'] },
   { r: 'cuentas', ico: '💳', t: 'Cuentas de socios', roles: ['admin'] },
@@ -129,7 +129,8 @@ const App = {
     const h = location.hash.replace(/^#\/?/, '') || 'panel';
     this.route = h.split('/');
     let name = this.route[0];
-    const navItem = NAV.find(n => n.r === name);
+    // La ficha de una aeronave pertenece a la sección Aeronaves
+    const navItem = NAV.find(n => n.r === (name === 'aeronave' ? 'aeronaves' : name));
     if (navItem && !navItem.roles.includes(this.me.rol)) name = 'panel';
     const view = Views[name] || Views.panel;
     this.charts = [];

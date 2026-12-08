@@ -22,7 +22,7 @@ const Views = {
       kpis = `
         <div class="card kpi link accent" data-action="go" data-href="#/cuenta"><div class="label">Mi saldo</div><div class="value">${U.money(bal)}</div><div class="sub">${bal < 0 ? 'Saldo deudor' : 'Al día'}</div></div>
         <div class="card kpi link" data-action="go" data-href="#/vuelos"><div class="label">Mis horas (90 días)</div><div class="value">${U.num(myH)}</div><div class="sub">Totales: ${U.num(me.horasTotales)} h</div></div>
-        <div class="card kpi link" data-action="go" data-href="#/aeronaves"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">Estado de la flota hoy</div></div>
+        <div class="card kpi link" data-action="go" data-href="#/reservas"><div class="label">Aeronaves disponibles</div><div class="value">${oper} / ${s.aircraft.length}</div><div class="sub">Estado de la flota hoy</div></div>
         <div class="card kpi link" data-action="go" data-href="#/reservas"><div class="label">Próximas reservas</div><div class="value">${mine.length}</div><div class="sub">${mine[0] ? U.fmtDT(mine[0].inicio) : 'Sin reservas'}</div></div>`;
       side = `
         <div class="card"><div class="card-head"><h3>Acciones rápidas</h3></div>
@@ -51,7 +51,7 @@ const Views = {
       <div class="grid g4">${kpis}</div>
       <div class="grid g3 section">
         <div class="span2">
-          <div class="card-head"><h3>Estado de la flota</h3><a href="#/aeronaves">Ver aeronaves →</a></div>
+          <div class="card-head"><h3>Estado de la flota</h3>${App.isPilot ? '' : '<a href="#/aeronaves">Ver aeronaves →</a>'}</div>
           <div class="fleet">${s.aircraft.map(a => this.acCard(a, !App.isPilot)).join('')}</div>
         </div>
         <div>
@@ -74,7 +74,8 @@ const Views = {
     const byH = items.filter(x => x.st.remH !== null).sort((a, b) => a.st.remH - b.st.remH)[0];
     const next = DB.s.reservations.filter(r => r.aircraftId === ac.id && r.fin >= U.isoDT(new Date()) && ['pendiente', 'confirmada'].includes(r.estado)).sort((a, b) => a.inicio < b.inicio ? -1 : 1)[0];
     const pctM = byH ? 100 - (byH.st.remH / byH.i.intervaloHoras) * 100 : 0;
-    return `<div class="card ac-card" data-action="go" data-href="#/aeronave/${ac.id}" style="--c:${ac.color}">
+    const link = App.isPilot ? 'data-action="res-new" data-ac="' + ac.id + '" title="Reservar esta aeronave"' : `data-action="go" data-href="#/aeronave/${ac.id}"`;
+    return `<div class="card ac-card" ${link} style="--c:${ac.color}">
       <div class="ac-top">
         <div><div class="ac-reg">${U.esc(ac.matricula)}</div><div class="ac-model">${U.esc(ac.fabricante)} ${U.esc(ac.modelo)}</div></div>
         ${App.acBadge(ac)}
