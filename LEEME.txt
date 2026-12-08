@@ -1,5 +1,5 @@
-CLUB AÉREO DE CURACAVÍ · GESTIÓN DE FLOTA
-==========================================
+CLUB AÉREO · GESTIÓN DE FLOTA
+=============================
 
 CÓMO ABRIRLA
   Descomprima la carpeta y abra «index.html» con Chrome, Edge, Firefox o Safari.

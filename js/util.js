@@ -1,5 +1,5 @@
 /* =========================================================
-   Utilidades generales — Club Aéreo de Curacaví · Gestión de Flota
+   Utilidades generales — Club Aéreo · Gestión de Flota
    ========================================================= */
 const U = {
   uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); },

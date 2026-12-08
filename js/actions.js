@@ -322,7 +322,7 @@ const Actions = {
         { n: 'aircraftId', l: 'Aeronave', t: 'select', o: acOpts, v: v.aircraftId, req: 1 },
         App.isAdmin ? { n: 'pilotId', l: 'Piloto', t: 'select', o: App.pilotOptions('— Seleccione —'), v: v.pilotId, req: 1 } : { t: 'html', full: false, html: `<label>Piloto<input value="${U.esc(DB.userName(v.pilotId))}" readonly></label>` },
         { n: 'tipo', l: 'Tipo de vuelo', t: 'select', o: RES_TIPOS, v: v.tipo },
-        { n: 'destino', l: 'Destino (OACI)', v: v.destino, ph: 'SCCV' },
+        { n: 'destino', l: 'Destino (OACI)', v: v.destino, ph: 'Código OACI' },
         { n: 'fecha', l: 'Fecha', t: 'date', v: v.fecha, req: 1 },
         { n: 'fechaFin', l: 'Fecha de regreso (travesías)', t: 'date', v: v.fechaFin || v.fecha, hint: 'Solo para travesías de más de un día' },
         { n: 'horaIni', l: 'Desde', t: 'time', v: v.horaIni, req: 1, step: 900 },

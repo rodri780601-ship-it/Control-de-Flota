@@ -37,6 +37,16 @@ const DB = {
       d.transactions = d.transactions.filter(t => t.userId !== inst.id);
       changed = true;
     }
+    // Nombre genérico del club y aeródromo (datos guardados con versiones anteriores)
+    const c = d.config;
+    if (/curacav/i.test(c.club)) { c.club = 'Club Aéreo'; changed = true; }
+    if (/curacav/i.test(c.aerodromoInfo || '')) { c.aerodromoInfo = ''; changed = true; }
+    if (c.aerodromo === 'SCCV') {
+      c.aerodromo = 'BASE';
+      d.flights.forEach(f => { if (f.origen === 'SCCV') f.origen = 'BASE'; if (f.destino === 'SCCV') f.destino = 'BASE'; });
+      d.reservations.forEach(r => { if (r.destino === 'SCCV') r.destino = 'BASE'; });
+      changed = true;
+    }
     if (changed) this.save();
   },
   reset() { this.s = Seed.build(); this.save(); },
@@ -194,9 +204,9 @@ const DB = {
 const Seed = {
   defaultConfig() {
     return {
-      club: 'Club Aéreo de Curacaví',
-      aerodromo: 'SCCV',
-      aerodromoInfo: 'Aeródromo de Curacaví · Elev. 666 ft · Pista 11/29 de 800 m',
+      club: 'Club Aéreo',
+      aerodromo: 'BASE',
+      aerodromoInfo: '',
       precioAvgas: 2900,
       cuotaSocial: 45000,
       cobroBase: 'hobbs',
@@ -356,7 +366,7 @@ const Seed = {
         const remanente = Math.max(10, U.round(combIni - consumido, 0));
         const fl = {
           id: U.uid(), reservaId: null, aircraftId: ac.id, pilotId: p.id, fecha: date,
-          origen: 'SCCV', destino: travesia ? pick(['SCVM', 'SCRG', 'SCSN', 'SCLL', 'SCVD', 'SCIC']) : 'SCCV', tipo: travesia ? 'travesia' : pick(['local', 'local', 'instruccion', 'local']),
+          origen: 'BASE', destino: travesia ? pick(['SCVM', 'SCRG', 'SCSN', 'SCLL', 'SCVD', 'SCIC']) : 'BASE', tipo: travesia ? 'travesia' : pick(['local', 'local', 'instruccion', 'local']),
           hobbsIni: ac.hobbs, hobbsFin: U.round(ac.hobbs + dur, 1), tachIni: ac.tach, tachFin: U.round(ac.tach + tachDur, 1),
           aterrizajes: travesia ? 2 : 1 + Math.floor(R() * 5), combAntesL: combAntes, combCargadoL: cargado, combOrigen: cargado ? 'club' : '', combInicialL: combIni, combRemanenteL: remanente,
           consumidoL: U.round(combIni - remanente, 1), consumoLh: U.round((combIni - remanente) / dur, 1), aceiteQt: 0, novedades: '', costo: 0
@@ -432,7 +442,7 @@ const Seed = {
     fut.forEach(([dd, hh, dur, ac, usr, estado, tipo, dest]) => {
       const p = s.users.find(u => u.usuario === usr);
       const date = dPlus(dd);
-      s.reservations.push({ id: U.uid(), aircraftId: ac.id, pilotId: p.id, inicio: `${date}T${U.pad(hh)}:00`, fin: `${date}T${U.pad(Math.min(21, hh + dur))}:00`, tipo, destino: dest || 'SCCV', estado, notas: '', creado: today });
+      s.reservations.push({ id: U.uid(), aircraftId: ac.id, pilotId: p.id, inicio: `${date}T${U.pad(hh)}:00`, fin: `${date}T${U.pad(Math.min(21, hh + dur))}:00`, tipo, destino: dest || 'BASE', estado, notas: '', creado: today });
     });
 
     /* Horas totales de pilotos según vuelos simulados */
