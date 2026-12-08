@@ -67,3 +67,5 @@ ESTRUCTURA
   js/app.js         Núcleo: sesión, menú, modales, formularios
   js/views.js       Pantallas
   js/actions.js     Formularios, validaciones y operaciones
+
+#cambio
