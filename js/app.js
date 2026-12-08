@@ -31,7 +31,7 @@ const SEVERIDAD = [['menor', 'Menor (no afecta el vuelo)'], ['mayor', 'Mayor (re
 const App = {
   me: null,
   route: [],
-  ui: { calDate: U.today(), calView: 'semana', calAc: '', maintAc: '', resFilter: 'todas', vFilter: {}, acTab: 'resumen', repMeses: 12, fuelAc: '' },
+  ui: { calDate: U.today(), calView: 'semana', calAc: '', maintAc: '', repAc: '', resFilter: 'todas', vFilter: {}, acTab: 'resumen', repMeses: 12, fuelAc: '' },
   charts: [],
 
   init() {

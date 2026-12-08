@@ -124,6 +124,58 @@ const Actions = {
       return doc.save(fname('reporte_reservas'));
     }
   },
+  'rep-ac'(d) { App.ui.repAc = d.ac; App.refresh(); window.scrollTo(0, 0); },
+  'pdf-ac-maint'(d) {
+    try { Actions.pdfAcMaint(DB.ac(d.ac)); App.toast('PDF descargado'); }
+    catch (e) { console.error(e); App.toast('No fue posible generar el PDF: ' + e.message, true); }
+  },
+  pdfAcMaint(ac) {
+    const s = DB.s, st = DB.aircraftStatus(ac);
+    const doc = new PDF.Doc(`Ficha de mantenimiento · ${ac.matricula}`, `${ac.fabricante} ${ac.modelo} · ${ac.anio || ''} · S/N ${ac.serie || '—'}`);
+    const items = s.maintItems.filter(i => i.aircraftId === ac.id).map(i => ({ i, st: DB.itemStatus(i) }));
+    const sq = s.squawks.filter(q => q.aircraftId === ac.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const recs = s.maintRecords.filter(r => r.aircraftId === ac.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const oil = s.oilLogs.filter(l => l.aircraftId === ac.id && l.tipo === 'cambio').sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const cost = recs.reduce((t, r) => t + Number(r.costo || 0), 0), dias = recs.reduce((t, r) => t + (r.diasFuera || 0), 0);
+    const est = { vencido: 'VENCIDO', proximo: 'Próximo', ok: 'Al día' };
+    doc.kpis([['Estado', st.ok ? 'Disponible' : 'En tierra'], ['Horómetro', U.num(ac.hobbs) + ' h'], ['Tacómetro', U.num(ac.tach) + ' h'], ['TT fuselaje', U.num(ac.horasFuselaje) + ' h'],
+      ['Vencidas / próximas', `${items.filter(x => x.st.estado === 'vencido').length} / ${items.filter(x => x.st.estado === 'proximo').length}`], ['Novedades abiertas', String(sq.filter(q => q.estado === 'abierta').length)]]);
+    doc.h2('Estado para el vuelo');
+    if (!st.reasons.length && !st.warnings.length) doc.para('Aeronave operativa, sin observaciones.', 9, [30, 41, 59]);
+    else doc.table([{ t: 'Tipo', w: 1 }, { t: 'Detalle', w: 8, wrap: true }], [...st.reasons.map(r => ['Impide el vuelo', r]), ...st.warnings.map(r => ['Aviso', r])]);
+    doc.h2('Datos de la aeronave');
+    doc.table([{ t: 'Fabricante / modelo', w: 2 }, { t: 'Año', w: 0.6 }, { t: 'N° de serie', w: 1 }, { t: 'Motor', w: 2.4 }, { t: 'Hélice', w: 2.4 }, { t: 'Plazas', w: 0.6, a: 'r' }],
+      [[`${ac.fabricante} ${ac.modelo}`, ac.anio || '—', ac.serie || '—', ac.motor || '—', ac.helice || '—', ac.asientos]]);
+    doc.h2('Motor y hélice');
+    doc.table([{ t: 'Componente', w: 1 }, { t: 'Modelo', w: 3 }, { t: 'TSO', a: 'r' }, { t: 'TBO', a: 'r' }, { t: 'Restante', a: 'r' }, { t: 'Avance', a: 'r' }],
+      [['Motor', ac.motor || '—', U.num(ac.motorTSO) + ' h', U.int(ac.motorTBO) + ' h', U.num(ac.motorTBO - ac.motorTSO) + ' h', ac.motorTBO ? U.num(ac.motorTSO / ac.motorTBO * 100, 0) + '%' : '—'],
+       ['Hélice', ac.helice || '—', U.num(ac.heliceTSO) + ' h', U.int(ac.heliceTBO) + ' h', U.num(ac.heliceTBO - ac.heliceTSO) + ' h', ac.heliceTBO ? U.num(ac.heliceTSO / ac.heliceTBO * 100, 0) + '%' : '—']]);
+    doc.h2('Programa de mantenimiento');
+    const ord = { vencido: 0, proximo: 1, ok: 2 };
+    doc.table([{ t: 'Tarea', w: 3 }, { t: 'Intervalo', w: 1.5 }, { t: 'Última', w: 1.6 }, { t: 'Próxima', w: 1.6 }, { t: 'Restante', w: 1.4, a: 'r' }, { t: 'Proyección', w: 1.1 }, { t: 'Estado', w: 0.9 }],
+      items.sort((a, b) => ord[a.st.estado] - ord[b.st.estado] || (a.st.remH ?? 9999) - (b.st.remH ?? 9999)).map(({ i, st }) => [i.nombre,
+        [i.intervaloHoras ? `${i.intervaloHoras} h` : '', i.intervaloMeses ? `${i.intervaloMeses} meses` : ''].filter(Boolean).join(' o '),
+        [i.ultimaFecha ? U.fmtDate(i.ultimaFecha) : '', i.intervaloHoras ? `${U.num(i.ultimoTach)} h` : ''].filter(Boolean).join(' · ') || '—',
+        [st.nextTach !== null ? `${U.num(st.nextTach)} h` : '', st.nextDate ? U.fmtDate(st.nextDate) : ''].filter(Boolean).join(' · ') || '—',
+        [st.remH !== null ? `${U.num(st.remH)} h` : '', st.remD !== null ? `${st.remD} días` : ''].filter(Boolean).join(' / ') || '—',
+        st.proyeccion ? U.fmtDate(st.proyeccion) : '—', est[st.estado]]), { empty: 'Sin tareas en el programa.' });
+    doc.h2('Novedades técnicas');
+    const sev = { menor: 'Menor', mayor: 'Mayor', grounding: 'Impide el vuelo' };
+    doc.table([{ t: 'Fecha', w: 1 }, { t: 'Descripción', w: 4, wrap: true }, { t: 'Severidad', w: 1.2 }, { t: 'Estado', w: 0.9 }, { t: 'Cierre', w: 3.5, wrap: true }],
+      sq.map(q => [U.fmtDate(q.fecha), q.descripcion, sev[q.severidad] || q.severidad, q.estado === 'abierta' ? 'Abierta' : 'Cerrada', q.cierre ? `${U.fmtDate(q.cierre.fecha)}: ${q.cierre.accion}` : '—']), { empty: 'Sin novedades registradas.' });
+    doc.h2('Historial de trabajos');
+    doc.table([{ t: 'Fecha', w: 1 }, { t: 'Tipo', w: 1.2 }, { t: 'Descripción', w: 4.5, wrap: true }, { t: 'Tach', w: 0.8, a: 'r' }, { t: 'CMA', w: 1.8 }, { t: 'OT', w: 0.9 }, { t: 'Días', w: 0.6, a: 'r' }, { t: 'Costo', w: 1.2, a: 'r' }],
+      recs.map(r => [U.fmtDate(r.fecha), (MANT_TIPOS.find(t => t[0] === r.tipo) || [, r.tipo])[1], r.descripcion, U.num(r.tach), r.cma || '—', r.ot || '—', r.diasFuera || 0, U.money(r.costo)]),
+      { total: ['Total', '', `${recs.length} trabajos`, '', '', '', dias, U.money(cost)], empty: 'Sin trabajos registrados.' });
+    doc.h2('Cambios de aceite');
+    doc.table([{ t: 'Fecha', w: 1 }, { t: 'Tacómetro', w: 1, a: 'r' }, { t: 'Cantidad', w: 1, a: 'r' }, { t: 'Notas', w: 6, wrap: true }],
+      oil.map(l => [U.fmtDate(l.fecha), U.num(l.tach) + ' h', U.num(l.qt) + ' qt', l.notas || '']), { empty: 'Sin cambios de aceite registrados.' });
+    doc.h2('Documentos y certificados');
+    doc.table([{ t: 'Documento', w: 3 }, { t: 'Número', w: 1.5 }, { t: 'Vencimiento', w: 1.5 }, { t: 'Estado', w: 1 }],
+      (ac.docs || []).map(d => { const ds = DB.docStatus(d); return [d.nombre, d.numero || '—', d.vence ? `${U.fmtDate(d.vence)} (${ds.dias} días)` : 'No vence', est[ds.estado]]; }), { empty: 'Sin documentos.' });
+    doc.para('Los intervalos de mantenimiento son referenciales: verifíquelos con el manual del fabricante, las directivas de aeronavegabilidad, la normativa DGAC y su CMA.');
+    doc.save(`mantenimiento_${ac.matricula}_${U.today()}.pdf`);
+  },
   'rep-kpi'(d) {
     const { n, fl, mr, sum, pil, totH } = Views.repData();
     const per = `<p class="small muted">Período: últimos ${n} meses.</p>`;
@@ -720,6 +772,7 @@ const Actions = {
 
   /* ---------------- Combustible ---------------- */
   'fuel-new'(d) {
+    if (App.isMec) return; // el perfil de mantenimiento no registra cargas
     App.formModal({
       title: 'Registrar carga de combustible', size: 'sm',
       fields: [
@@ -791,6 +844,7 @@ const Actions = {
 
   /* ---------------- Aceite ---------------- */
   'oil-new'(d) {
+    if (App.isMec) return; // el perfil de mantenimiento no registra aceite
     App.formModal({
       title: 'Registrar aceite', size: 'sm',
       fields: [

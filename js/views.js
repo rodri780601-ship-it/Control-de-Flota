@@ -300,7 +300,7 @@ const Views = {
       <a class="btn btn-sm" href="#/aeronaves">← Flota</a><span class="spacer"></span>
       ${App.isPilot ? `<button class="btn btn-sm btn-accent" data-action="res-new" data-ac="${ac.id}">Reservar</button>` : ''}
       <button class="btn btn-sm" data-action="squawk-new" data-ac="${ac.id}">⚠ Reportar novedad</button>
-      <button class="btn btn-sm" data-action="fuel-new" data-ac="${ac.id}">⛽ Carga combustible</button>
+      ${App.isMec ? '' : `<button class="btn btn-sm" data-action="fuel-new" data-ac="${ac.id}">⛽ Carga combustible</button>`}
       ${App.canMaint ? `<button class="btn btn-sm" data-action="maint-new" data-ac="${ac.id}">🔧 Registrar mantenimiento</button>` : ''}
       ${App.isAdmin ? `<button class="btn btn-sm btn-primary" data-action="ac-edit" data-id="${ac.id}">Editar</button>` : ''}
     </div>`;
@@ -430,7 +430,7 @@ const Views = {
   },
 
   // Ficha de mantenimiento de una aeronave
-  maintFicha(ac) {
+  maintFicha(ac, noLink) {
     const st = DB.aircraftStatus(ac);
     const items = DB.s.maintItems.filter(i => i.aircraftId === ac.id).map(i => DB.itemStatus(i));
     const open = DB.s.squawks.filter(q => q.aircraftId === ac.id && q.estado === 'abierta');
@@ -449,7 +449,7 @@ const Views = {
           <div class="hs"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
           <div class="hs"><div class="l">TT fuselaje</div><div class="v">${U.num(ac.horasFuselaje)}</div></div>
         </div></div>
-      <div class="toolbar"><a class="btn btn-sm" href="#/aeronave/${ac.id}">Ver ficha completa de la aeronave →</a></div>
+      ${noLink ? '' : `<div class="toolbar"><a class="btn btn-sm" href="#/aeronave/${ac.id}">Ver ficha completa de la aeronave →</a></div>`}
       ${statusBox}
       <div class="grid g4 section">
         <div class="card kpi link" data-action="maint-kpi" data-k="tareas" data-ac="${ac.id}"><div class="label">Tareas vencidas / próximas</div><div class="value">${items.filter(x => x.estado === 'vencido').length} / ${items.filter(x => x.estado === 'proximo').length}</div><div class="sub">${items.length} tareas en el programa</div></div>
@@ -485,8 +485,22 @@ const Views = {
       const diff = real ? (real / a.consumoLh - 1) * 100 : null;
       return `<tr><td><span class="dot" style="background:${a.color}"></span> <b>${U.esc(a.matricula)}</b></td><td class="num">${U.num(a.consumoLh)}</td><td class="num">${real ? U.num(real) : '—'}</td>
         <td class="num">${diff === null ? '—' : `<span style="color:${Math.abs(diff) > 12 ? 'var(--danger)' : 'inherit'}">${diff > 0 ? '+' : ''}${U.num(diff, 0)}%</span>`}</td>
-        <td><div class="actions"><button class="btn btn-sm" data-action="fuel-new" data-ac="${a.id}">Cargar</button></div></td></tr>`;
+        ${App.isMec ? '' : `<td><div class="actions"><button class="btn btn-sm" data-action="fuel-new" data-ac="${a.id}">Cargar</button></div></td>`}</tr>`;
     });
+    const consumo = `<div class="card ${App.isMec ? '' : 'section'}"><div class="card-head"><h3>Consumo por aeronave</h3></div>
+        ${App.table(['Aeronave', { t: 'Nominal L/h', c: 'num' }, { t: 'Real L/h*', c: 'num' }, { t: 'Desvío', c: 'num' }, ...(App.isMec ? [] : [''])], rows)}
+        <p class="small muted">* Promedio de los últimos 10 vuelos, calculado con el combustible al inicio menos el remanente informado al terminar.</p></div>
+      <div class="grid g2 section">
+        <div class="card"><div class="card-head"><h3>Consumo real vs nominal (L/h)</h3></div><canvas class="chart" id="chFuelCmp"></canvas></div>
+        <div class="card"><div class="card-head"><h3>Litros cargados por mes</h3></div><canvas class="chart" id="chFuelMes"></canvas></div>
+      </div>`;
+    const charts = () => App.chart(() => {
+      Charts.hbar(document.getElementById('chFuelCmp'), s.aircraft.map(a => ({ label: a.matricula, value: DB.fuelRate(a.id), ref: a.consumoLh, color: a.color })), v => U.num(v) + ' L/h');
+      const m = this.lastMonths(6);
+      Charts.bar(document.getElementById('chFuelMes'), { labels: m.map(x => x.label), stacked: true, series: s.aircraft.map(a => ({ name: a.matricula, color: a.color, values: m.map(x => s.fuelLogs.filter(l => l.aircraftId === a.id && l.origen !== 'ajuste' && l.fecha.slice(0, 7) === x.key).reduce((t, l) => t + l.litros, 0)) })) });
+    });
+    // Perfil de mantenimiento: solo consumo por aeronave y litros cargados
+    if (App.isMec) { charts(); return { title: 'Combustible', html: consumo }; }
     const logs = s.fuelLogs.filter(l => !App.isPilot || l.userId === App.me.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 50);
     const html = `<div class="toolbar"><span class="spacer"></span>${App.isPilot ? '' : '<button class="btn" data-action="export-fuel">⬇ CSV</button>'}${App.isAdmin ? '<button class="btn" data-action="fuel-buy">🚚 Compra de AVGAS</button>' : ''}<button class="btn btn-accent" data-action="fuel-new">+ Registrar carga</button></div>
       <div class="grid g3">
@@ -494,21 +508,11 @@ const Views = {
         <div class="card kpi"><div class="label">Cargado este mes</div><div class="value">${U.int(lMes)} L</div><div class="sub">${mes.length} cargas</div></div>
         <div class="card kpi"><div class="label">Precio de referencia</div><div class="value">${U.money(DB.cfg.precioAvgas)}</div><div class="sub">por litro</div></div>
       </div>
-      <div class="card section"><div class="card-head"><h3>Consumo por aeronave</h3></div>
-        ${App.table(['Aeronave', { t: 'Nominal L/h', c: 'num' }, { t: 'Real L/h*', c: 'num' }, { t: 'Desvío', c: 'num' }, ''], rows)}
-        <p class="small muted">* Promedio de los últimos 10 vuelos, calculado con el combustible al inicio menos el remanente informado al terminar.</p></div>
-      <div class="grid g2 section">
-        <div class="card"><div class="card-head"><h3>Consumo real vs nominal (L/h)</h3></div><canvas class="chart" id="chFuelCmp"></canvas></div>
-        <div class="card"><div class="card-head"><h3>Litros cargados por mes</h3></div><canvas class="chart" id="chFuelMes"></canvas></div>
-      </div>
+      ${consumo}
       <div class="card section"><div class="card-head"><h3>${App.isPilot ? 'Mis cargas' : 'Últimas cargas y mediciones'}</h3></div>${this.fuelLogTable(logs)}</div>
       ${App.isPilot ? '' : `<div class="card section"><div class="card-head"><h3>Compras de AVGAS para el estanque</h3></div>${App.table(['Fecha', 'Proveedor', 'Documento', { t: 'Litros', c: 'num' }, { t: 'Precio/L', c: 'num' }, { t: 'Total', c: 'num' }],
         s.fuelPurchases.slice().sort((a, b) => b.fecha.localeCompare(a.fecha)).map(p => `<tr><td>${U.fmtDate(p.fecha)}</td><td>${U.esc(p.proveedor)}</td><td>${U.esc(p.documento || '')}</td><td class="num">${U.int(p.litros)}</td><td class="num">${U.money(p.precioL)}</td><td class="num">${U.money(p.litros * p.precioL)}</td></tr>`))}</div>`}`;
-    App.chart(() => {
-      Charts.hbar(document.getElementById('chFuelCmp'), s.aircraft.map(a => ({ label: a.matricula, value: DB.fuelRate(a.id), ref: a.consumoLh, color: a.color })), v => U.num(v) + ' L/h');
-      const m = this.lastMonths(6);
-      Charts.bar(document.getElementById('chFuelMes'), { labels: m.map(x => x.label), stacked: true, series: s.aircraft.map(a => ({ name: a.matricula, color: a.color, values: m.map(x => s.fuelLogs.filter(l => l.aircraftId === a.id && l.origen !== 'ajuste' && l.fecha.slice(0, 7) === x.key).reduce((t, l) => t + l.litros, 0)) })) });
-    });
+    charts();
     return { title: 'Combustible', html };
   },
 
@@ -530,15 +534,16 @@ const Views = {
         <td class="num"><b>${U.num(o.rate, 2)}</b></td><td class="num">${a.aceiteConsumoMaxQtH}</td>
         <td>${high ? App.badge('Consumo alto', 'b-danger') : App.badge('Normal', 'b-ok')}</td>
         <td>${ist ? App.stateBadge(ist.estado) + ` <span class="small">${ist.remH !== null ? U.num(ist.remH) + ' h' : ''}</span>` : '—'}</td>
-        <td><div class="actions"><button class="btn btn-sm" data-action="oil-new" data-ac="${a.id}">Registrar</button></div></td></tr>`;
+        ${App.isMec ? '' : `<td><div class="actions"><button class="btn btn-sm" data-action="oil-new" data-ac="${a.id}">Registrar</button></div></td>`}</tr>`;
     });
     const logs = s.oilLogs.filter(l => !App.isPilot || l.userId === App.me.id).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.tach - a.tach).slice(0, 60);
-    const html = `<div class="toolbar"><span class="spacer"></span><button class="btn btn-accent" data-action="oil-new">+ Registrar aceite</button></div>
+    // Perfil de mantenimiento: solo consumo por aeronave y aceite agregado, sin registrar
+    const html = `${App.isMec ? '' : '<div class="toolbar"><span class="spacer"></span><button class="btn btn-accent" data-action="oil-new">+ Registrar aceite</button></div>'}
       <div class="card"><div class="card-head"><h3>Control de aceite por aeronave</h3></div>
-        ${App.table(['Aeronave', { t: 'Capacidad / mín.', c: 'num' }, { t: 'Último cambio', c: 'num' }, { t: 'Horas desde cambio', c: 'num' }, { t: 'Agregado', c: 'num' }, { t: 'Consumo qt/h', c: 'num' }, { t: 'Máx. qt/h', c: 'num' }, 'Consumo', 'Próximo cambio', ''], rows)}
+        ${App.table(['Aeronave', { t: 'Capacidad / mín.', c: 'num' }, { t: 'Último cambio', c: 'num' }, { t: 'Horas desde cambio', c: 'num' }, { t: 'Agregado', c: 'num' }, { t: 'Consumo qt/h', c: 'num' }, { t: 'Máx. qt/h', c: 'num' }, 'Consumo', 'Próximo cambio', ...(App.isMec ? [] : [''])], rows)}
         <p class="small muted">El consumo se calcula como el aceite repuesto desde el último cambio dividido por las horas de tacómetro voladas. Un aumento sostenido puede indicar desgaste de anillos, guías de válvulas o fugas: consulte con su CMA.</p></div>
       <div class="card section"><div class="card-head"><h3>Consumo de aceite (qt/h) · la línea marca el máximo aceptable</h3></div><canvas class="chart" id="chOil"></canvas></div>
-      <div class="card section"><div class="card-head"><h3>Registro</h3></div>${this.oilLogTable(logs)}</div>`;
+      ${App.isMec ? '' : `<div class="card section"><div class="card-head"><h3>Registro</h3></div>${this.oilLogTable(logs)}</div>`}`;
     App.chart(() => Charts.hbar(document.getElementById('chOil'), s.aircraft.map(a => ({ label: a.matricula, value: DB.oilRate(a.id).rate, ref: a.aceiteConsumoMaxQtH, color: a.color })), v => U.num(v, 2) + ' qt/h'));
     return { title: 'Aceite', html };
   },
@@ -640,6 +645,7 @@ const Views = {
   },
 
   reportes() {
+    if (App.isMec) return this.repMant();
     const { s, n, months, fl, sum, pil, totH } = this.repData();
     const exp = [['vuelos', '✈', 'Vuelos', 'Horas, pilotos y detalle de cada vuelo'], ['mant', '🔧', 'Mantenimiento', 'Estado, programa, novedades y costos'],
       ['comb', '⛽', 'Combustible', 'Consumo, cargas y compras de AVGAS'], ['res', '📅', 'Reservas', 'Uso por aeronave, piloto y detalle']];
@@ -665,6 +671,47 @@ const Views = {
       Charts.hbar(document.getElementById('chRepMc'), sum.map(x => ({ label: x.a.matricula, value: x.h ? x.mc / x.h : 0, color: x.a.color })), v => U.money(v));
     });
     return { title: 'Reportes', html, after() { document.getElementById('repN').addEventListener('change', e => { App.ui.repMeses = +e.target.value; App.refresh(); }); } };
+  },
+
+  /* ---------- Reportes del perfil de mantenimiento: resumen por aeronave ---------- */
+  repMant() {
+    const s = DB.s, sel = App.ui.repAc && DB.ac(App.ui.repAc);
+    if (sel) {
+      const oil = s.oilLogs.filter(l => l.aircraftId === sel.id && l.tipo === 'cambio').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const docs = sel.docs || [];
+      return { title: `Reporte de mantenimiento · ${sel.matricula}`, html: `<div class="toolbar">
+          <button class="btn" data-action="rep-ac" data-ac="">← Todas las aeronaves</button><span class="spacer"></span>
+          <button class="btn btn-accent" data-action="pdf-ac-maint" data-ac="${sel.id}">📄 Descargar PDF</button></div>
+        ${this.maintFicha(sel, true)}
+        <div class="grid g2 section">
+          <div class="card"><div class="card-head"><h3>Documentos y certificados</h3></div>${App.table(['Documento', 'Vencimiento', 'Estado'], docs.map(d => { const st = DB.docStatus(d); return `<tr><td><b>${U.esc(d.nombre)}</b></td><td>${d.vence ? U.fmtDate(d.vence) + ` <span class="muted small">(${st.dias} días)</span>` : 'No vence'}</td><td>${App.stateBadge(st.estado)}</td></tr>`; }), 'Sin documentos')}</div>
+          <div class="card"><div class="card-head"><h3>Cambios de aceite</h3></div>${App.table(['Fecha', { t: 'Tach', c: 'num' }, { t: 'Cantidad', c: 'num' }, 'Notas'], oil.map(l => `<tr><td>${U.fmtDate(l.fecha)}</td><td class="num">${U.num(l.tach)}</td><td class="num">${U.num(l.qt)} qt</td><td class="small">${U.esc(l.notas || '')}</td></tr>`), 'Sin cambios registrados')}</div>
+        </div>` };
+    }
+    const cards = s.aircraft.map(ac => {
+      const st = DB.aircraftStatus(ac);
+      const items = s.maintItems.filter(i => i.aircraftId === ac.id).map(i => ({ i, st: DB.itemStatus(i) }));
+      const next = items.filter(x => x.st.remH !== null).sort((a, b) => a.st.remH - b.st.remH)[0];
+      const venc = items.filter(x => x.st.estado === 'vencido').length, prox = items.filter(x => x.st.estado === 'proximo').length;
+      const open = s.squawks.filter(q => q.aircraftId === ac.id && q.estado === 'abierta');
+      const last = s.maintRecords.filter(r => r.aircraftId === ac.id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+      return `<div class="card ac-card" data-action="rep-ac" data-ac="${ac.id}" style="--c:${ac.color}">
+        <div class="ac-top"><div><div class="ac-reg">${U.esc(ac.matricula)}</div><div class="ac-model">${U.esc(ac.fabricante)} ${U.esc(ac.modelo)}</div></div>${App.acBadge(ac)}</div>
+        <div class="ac-body">
+          <div class="ac-stats">
+            <div class="ac-stat"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
+            <div class="ac-stat"><div class="l">Motor TSO</div><div class="v">${U.int(ac.motorTSO)}</div></div>
+            <div class="ac-stat"><div class="l">Hasta TBO</div><div class="v">${U.int(ac.motorTBO - ac.motorTSO)}</div></div>
+          </div>
+          ${next ? `<div class="ac-row"><span>🔧 ${U.esc(next.i.nombre)}</span><b>${next.st.remH <= 0 ? 'VENCIDO' : U.num(next.st.remH) + ' h'}</b></div>` : ''}
+          <div class="ac-row"><span>📋 Tareas vencidas / próximas</span><b>${venc} / ${prox}</b></div>
+          <div class="ac-row"><span>⚠ Novedades abiertas</span><b>${open.length}</b></div>
+          <div class="ac-row"><span>🗓 Último trabajo</span><b>${last ? U.fmtDate(last.fecha) : '—'}</b></div>
+          ${st.reasons.length ? `<div class="ac-alerts">${st.reasons.slice(0, 2).map(r => `<div style="color:var(--danger)">⛔ ${U.esc(r)}</div>`).join('')}</div>` : ''}
+          <div class="small" style="color:var(--sky);font-weight:600">Ver detalle e historial →</div>
+        </div></div>`;
+    }).join('');
+    return { title: 'Reportes', html: `<p class="muted" style="margin-top:0">Resumen de mantenimiento por aeronave. Presione una aeronave para ver su detalle completo e historial, y descargarlo en PDF.</p><div class="fleet">${cards}</div>` };
   },
 
   /* ============================ AVISOS ============================ */
