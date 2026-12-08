@@ -1,0 +1,67 @@
+CLUB AÉREO DE CURACAVÍ · GESTIÓN DE FLOTA
+==========================================
+
+CÓMO ABRIRLA
+  Descomprima la carpeta y abra «index.html» con Chrome, Edge, Firefox o Safari.
+  No requiere instalación ni internet.
+
+USUARIOS DE DEMOSTRACIÓN
+  admin  / admin123   → Administrador (todos los privilegios)
+  taller / taller123  → Mantenimiento
+  mrojas / piloto123  → Piloto socio (también jsoto, cfuentes, daraya, vmunoz, fcontreras)
+  Cambie las contraseñas en «Pilotos y usuarios» antes de cargar datos reales.
+
+PERFILES
+  Administrador: todo, más aprobar reservas, editar aeronaves, pilotos, cuentas y configuración.
+  Mantenimiento: programa de mantenimiento, trabajos, novedades, combustible, aceite y reportes.
+  Piloto: reservar, registrar sus vuelos, cargas de combustible y aceite, reportar novedades,
+          ver su estado de cuenta y sus vencimientos.
+
+MÓDULOS
+  · Panel con estado de la flota y alertas (mantenimiento, documentos, licencias, médico,
+    novedades, combustible bajo, saldos).
+  · Reservas en vista Día / Semana / Lista, con control de choques de horario, aprobación,
+    bloqueo automático si la aeronave no está aeronavegable o el piloto no está habilitado,
+    tiene licencia/médico vencido o supera el límite de deuda.
+  · Bitácora de vuelos: Hobbs, tacómetro, aterrizajes, combustible cargado y remanente,
+    aceite agregado y novedades. Actualiza horas, TSO de motor y hélice, combustible a bordo,
+    estanque del club y cuenta del piloto.
+  · Mantenimiento: programa por horas y/o meses (lo que ocurra primero), proyección de fechas
+    según el uso, TBO de motor y hélice, trabajos programados, no programados y reparaciones,
+    costos, días en taller, novedades técnicas que pueden dejar la aeronave en tierra.
+  · Combustible: nivel a bordo por aeronave, autonomía, consumo real vs nominal, estanque del
+    club, compras de AVGAS y mediciones con varilla.
+  · Aceite: reposiciones y cambios, consumo qt/h desde el último cambio con alerta de exceso.
+  · Cuentas de socios: cargos por vuelo (tarifa húmeda o seca, por Hobbs o tacómetro),
+    reembolsos de combustible externo, cuotas sociales, pagos y estado de cuenta.
+  · Reportes con gráficos y exportación CSV (Excel). Avisos para los socios.
+  · Configuración, respaldo/restauración JSON y registro de actividad.
+
+IMPORTANTE: DÓNDE SE GUARDAN LOS DATOS
+  Esta versión guarda la información en el navegador del equipo donde se usa (localStorage).
+  Cada computador o teléfono tiene su propia copia: las reservas que haga un piloto en su
+  teléfono NO las verá el administrador en otro equipo. Para que todos los socios compartan
+  los mismos datos hay que conectar la app a una base de datos en línea (por ejemplo
+  Firebase o Supabase) y publicarla en un servidor (por ejemplo GitHub Pages). La capa de
+  datos está concentrada en js/store.js para facilitar ese paso.
+  Mientras tanto, use «Configuración → Descargar respaldo» con frecuencia.
+
+  Las contraseñas se guardan cifradas (SHA-256) pero, al no existir servidor, la seguridad es
+  básica: no use contraseñas que utilice en otros servicios.
+
+DATOS DE EJEMPLO
+  Todas las aeronaves (CC-CVA a CC-CVE), los pilotos y los movimientos son ficticios.
+  Use «Configuración → Comenzar con el club vacío» para borrar los movimientos y conservar
+  usuarios y aeronaves, o edite cada aeronave con sus datos reales.
+  Los intervalos de mantenimiento son referenciales: valídelos con el manual del fabricante,
+  las directivas de aeronavegabilidad aplicables, la normativa DGAC y su CMA.
+
+ESTRUCTURA
+  index.html        Página principal
+  css/styles.css    Estilos
+  js/util.js        Utilidades (fechas, formatos, SHA-256, CSV)
+  js/store.js       Modelo de datos, reglas de negocio y datos de demostración
+  js/charts.js      Gráficos
+  js/app.js         Núcleo: sesión, menú, modales, formularios
+  js/views.js       Pantallas
+  js/actions.js     Formularios, validaciones y operaciones
