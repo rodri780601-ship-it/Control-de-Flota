@@ -104,9 +104,9 @@ const Views = {
     const ui = App.ui, cfg = DB.cfg;
     const d = ui.calDate;
     const selAc = ui.calAc && DB.ac(ui.calAc);
-    const acBar = `<div class="toolbar ac-picker">
-      <button class="btn btn-sm ${selAc ? '' : 'active'}" data-action="cal-ac" data-ac="">Todas</button>
-      ${DB.s.aircraft.map(ac => `<button class="btn btn-sm ${selAc && selAc.id === ac.id ? 'active' : ''}" data-action="cal-ac" data-ac="${ac.id}" style="--c:${ac.color}"><span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)}</button>`).join('')}
+    const acBar = `<div class="toolbar ac-picker ac-picker-lg">
+      <button class="btn ${selAc ? '' : 'active'}" data-action="cal-ac" data-ac="">Todas</button>
+      ${DB.s.aircraft.map(ac => `<button class="btn ${selAc && selAc.id === ac.id ? 'active' : ''}" data-action="cal-ac" data-ac="${ac.id}" style="--c:${ac.color}"><span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)}</button>`).join('')}
     </div>`;
     const head = `<div class="toolbar">
       <div class="seg">${[['dia', 'Día'], ['semana', 'Semana'], ['lista', 'Lista']].map(([k, l]) => `<button class="${ui.calView === k ? 'active' : ''}" data-action="cal-view" data-v="${k}">${l}</button>`).join('')}</div>
@@ -359,8 +359,8 @@ const Views = {
   },
 
   /* ============================ MANTENIMIENTO ============================ */
-  maintItemsTable(acId) {
-    const items = DB.s.maintItems.filter(i => !acId || i.aircraftId === acId).map(i => ({ i, st: DB.itemStatus(i), ac: DB.ac(i.aircraftId) }))
+  maintItemsTable(acId, onlyDue) {
+    const items = DB.s.maintItems.filter(i => !acId || i.aircraftId === acId).map(i => ({ i, st: DB.itemStatus(i), ac: DB.ac(i.aircraftId) })).filter(x => !onlyDue || x.st.estado !== 'ok')
       .sort((a, b) => ({ vencido: 0, proximo: 1, ok: 2 }[a.st.estado] - { vencido: 0, proximo: 1, ok: 2 }[b.st.estado]) || ((a.st.remH ?? 9999) - (b.st.remH ?? 9999)));
     const rows = items.map(({ i, st, ac }) => {
       const pctH = i.intervaloHoras && st.remH !== null ? 100 - st.remH / i.intervaloHoras * 100 : null;
@@ -415,10 +415,10 @@ const Views = {
     const open = DB.s.squawks.filter(q => q.estado === 'abierta');
     const html = topBar + acBar + `
       <div class="grid g4">
-        <div class="card kpi ${DB.s.aircraft.some(a => !DB.aircraftStatus(a).ok) ? 'accent' : ''}"><div class="label">Aeronaves en tierra</div><div class="value">${DB.s.aircraft.filter(a => !DB.aircraftStatus(a).ok).length}</div></div>
-        <div class="card kpi"><div class="label">Tareas vencidas / próximas</div><div class="value">${DB.s.maintItems.filter(i => DB.itemStatus(i).estado === 'vencido').length} / ${DB.s.maintItems.filter(i => DB.itemStatus(i).estado === 'proximo').length}</div></div>
-        <div class="card kpi"><div class="label">Novedades abiertas</div><div class="value">${open.length}</div><div class="sub">${open.filter(q => q.severidad === 'grounding').length} impiden el vuelo</div></div>
-        <div class="card kpi"><div class="label">Costo mantenimiento ${U.today().slice(0, 4)}</div><div class="value">${App.isPilot ? '—' : U.money(cost)}</div></div>
+        <div class="card kpi link ${DB.s.aircraft.some(a => !DB.aircraftStatus(a).ok) ? 'accent' : ''}" data-action="maint-kpi" data-k="tierra"><div class="label">Aeronaves en tierra</div><div class="value">${DB.s.aircraft.filter(a => !DB.aircraftStatus(a).ok).length}</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="tareas"><div class="label">Tareas vencidas / próximas</div><div class="value">${DB.s.maintItems.filter(i => DB.itemStatus(i).estado === 'vencido').length} / ${DB.s.maintItems.filter(i => DB.itemStatus(i).estado === 'proximo').length}</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="novedades"><div class="label">Novedades abiertas</div><div class="value">${open.length}</div><div class="sub">${open.filter(q => q.severidad === 'grounding').length} impiden el vuelo</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="costo"><div class="label">Costo mantenimiento ${U.today().slice(0, 4)}</div><div class="value">${App.isPilot ? '—' : U.money(cost)}</div></div>
       </div>
       <div class="section">${this.maintItemsTable(null)}</div>
       <div class="section">${this.squawkTable(DB.s.squawks.filter(q => q.estado === 'abierta' || q.fecha >= U.isoDate(U.addDays(U.today(), -90))), true)}</div>
@@ -450,10 +450,10 @@ const Views = {
       <div class="toolbar"><a class="btn btn-sm" href="#/aeronave/${ac.id}">Ver ficha completa de la aeronave →</a></div>
       ${statusBox}
       <div class="grid g4 section">
-        <div class="card kpi"><div class="label">Tareas vencidas / próximas</div><div class="value">${items.filter(x => x.estado === 'vencido').length} / ${items.filter(x => x.estado === 'proximo').length}</div><div class="sub">${items.length} tareas en el programa</div></div>
-        <div class="card kpi"><div class="label">Novedades abiertas</div><div class="value">${open.length}</div><div class="sub">${open.filter(q => q.severidad === 'grounding').length} impiden el vuelo</div></div>
-        <div class="card kpi"><div class="label">Último trabajo</div><div class="value" style="font-size:20px">${last ? U.fmtDate(last.fecha) : '—'}</div><div class="sub">${last ? U.esc(last.descripcion) : 'Sin registros'}</div></div>
-        <div class="card kpi"><div class="label">Costo ${U.today().slice(0, 4)}</div><div class="value">${App.isPilot ? '—' : U.money(cost)}</div><div class="sub">${recs.length} trabajos en total</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="tareas" data-ac="${ac.id}"><div class="label">Tareas vencidas / próximas</div><div class="value">${items.filter(x => x.estado === 'vencido').length} / ${items.filter(x => x.estado === 'proximo').length}</div><div class="sub">${items.length} tareas en el programa</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="novedades" data-ac="${ac.id}"><div class="label">Novedades abiertas</div><div class="value">${open.length}</div><div class="sub">${open.filter(q => q.severidad === 'grounding').length} impiden el vuelo</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="ultimo" data-ac="${ac.id}"><div class="label">Último trabajo</div><div class="value" style="font-size:20px">${last ? U.fmtDate(last.fecha) : '—'}</div><div class="sub">${last ? U.esc(last.descripcion) : 'Sin registros'}</div></div>
+        <div class="card kpi link" data-action="maint-kpi" data-k="costo" data-ac="${ac.id}"><div class="label">Costo ${U.today().slice(0, 4)}</div><div class="value">${App.isPilot ? '—' : U.money(cost)}</div><div class="sub">${recs.length} trabajos en total</div></div>
       </div>
       <div class="card section"><div class="card-head"><h3>Motor y hélice</h3></div>
         <dl class="dl"><dt>Motor</dt><dd>${U.esc(ac.motor || '—')}</dd><dt>Hélice</dt><dd>${U.esc(ac.helice || '—')}</dd></dl>

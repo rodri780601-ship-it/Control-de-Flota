@@ -6,7 +6,35 @@ const Actions = {
 
   /* ---------------- Calendario ---------------- */
   'cal-view'(d) { App.ui.calView = d.v; App.refresh(); },
-  'maint-ac'(d) { App.ui.maintAc = d.ac; App.refresh(); window.scrollTo(0, 0); },
+  'maint-kpi'(d) {
+    const ac = d.ac ? DB.ac(d.ac) : null, s = DB.s, suf = ac ? ` · ${ac.matricula}` : '';
+    const byAc = x => !ac || x.aircraftId === ac.id;
+    if (d.k === 'tierra') {
+      const list = s.aircraft.filter(a => !DB.aircraftStatus(a).ok);
+      App.modal('Aeronaves en tierra', list.length ? App.table(['Aeronave', 'Motivos', ''], list.map(a => `<tr><td><span class="dot" style="background:${a.color}"></span> <b>${U.esc(a.matricula)}</b><div class="small muted">${U.esc(a.modelo)}</div></td>
+        <td><ul style="margin:0;padding-left:18px">${DB.aircraftStatus(a).reasons.map(r => `<li>${U.esc(r)}</li>`).join('')}</ul></td>
+        <td><div class="actions"><button class="btn btn-sm" data-action="maint-ac" data-ac="${a.id}">Ver ficha</button></div></td></tr>`)) : '<div class="empty">Todas las aeronaves están disponibles para vuelo ✔</div>');
+    }
+    if (d.k === 'tareas') App.modal('Tareas vencidas y próximas' + suf, Views.maintItemsTable(ac ? ac.id : null, true));
+    if (d.k === 'novedades') App.modal('Novedades abiertas' + suf, `<div class="card">${Views.squawkTable(s.squawks.filter(q => q.estado === 'abierta' && byAc(q)))}</div>`);
+    if (d.k === 'costo') {
+      const y = U.today().slice(0, 4), recs = s.maintRecords.filter(r => r.fecha >= y + '-01-01' && byAc(r));
+      const total = recs.reduce((t, r) => t + Number(r.costo || 0), 0);
+      App.modal(`Costo de mantenimiento ${y}` + suf, `<p>Total: <b>${App.isPilot ? '—' : U.money(total)}</b> en ${recs.length} trabajo(s).</p><div class="card">${Views.maintRecordsTable(recs)}</div>`);
+    }
+    if (d.k === 'ultimo') {
+      const r = s.maintRecords.filter(byAc).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+      if (!r) return App.modal('Último trabajo' + suf, '<div class="empty">Sin trabajos registrados.</div>', 'sm');
+      const items = (r.itemIds || []).map(id => s.maintItems.find(i => i.id === id)).filter(Boolean);
+      App.modal('Último trabajo' + suf, `<dl class="dl">
+        <dt>Fecha</dt><dd>${U.fmtDate(r.fecha)}</dd><dt>Tipo</dt><dd>${U.esc((MANT_TIPOS.find(t => t[0] === r.tipo) || [, r.tipo])[1])}</dd>
+        <dt>Descripción</dt><dd>${U.esc(r.descripcion)}</dd>${items.length ? `<dt>Tareas del programa</dt><dd>${items.map(i => U.esc(i.nombre)).join(', ')}</dd>` : ''}
+        <dt>Tacómetro</dt><dd>${U.num(r.tach)} h</dd><dt>CMA / OT</dt><dd>${U.esc(r.cma || '—')} · ${U.esc(r.ot || '—')}</dd>
+        <dt>Días fuera de servicio</dt><dd>${r.diasFuera || 0}</dd><dt>Costo</dt><dd>${App.isPilot ? '—' : U.money(r.costo)}</dd>
+        <dt>Registrado por</dt><dd>${U.esc(DB.userName(r.userId))}</dd></dl>`, 'sm');
+    }
+  },
+  'maint-ac'(d) { App.closeModal(); App.ui.maintAc = d.ac; App.refresh(); window.scrollTo(0, 0); },
   'cal-ac'(d) { App.ui.calAc = d.ac; if (d.ac && App.ui.calView !== 'lista') App.ui.calView = 'semana'; App.refresh(); },
   'cal-today'() { App.ui.calDate = U.today(); App.refresh(); },
   'cal-move'(d) { App.ui.calDate = U.isoDate(U.addDays(App.ui.calDate, Number(d.n) * (App.ui.calView === 'semana' ? 7 : 1))); App.refresh(); },
