@@ -103,6 +103,11 @@ const Views = {
   reservas() {
     const ui = App.ui, cfg = DB.cfg;
     const d = ui.calDate;
+    const selAc = ui.calAc && DB.ac(ui.calAc);
+    const acBar = `<div class="toolbar ac-picker">
+      <button class="btn btn-sm ${selAc ? '' : 'active'}" data-action="cal-ac" data-ac="">Todas</button>
+      ${DB.s.aircraft.map(ac => `<button class="btn btn-sm ${selAc && selAc.id === ac.id ? 'active' : ''}" data-action="cal-ac" data-ac="${ac.id}" style="--c:${ac.color}"><span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)}</button>`).join('')}
+    </div>`;
     const head = `<div class="toolbar">
       <div class="seg">${[['dia', 'Día'], ['semana', 'Semana'], ['lista', 'Lista']].map(([k, l]) => `<button class="${ui.calView === k ? 'active' : ''}" data-action="cal-view" data-v="${k}">${l}</button>`).join('')}</div>
       ${ui.calView !== 'lista' ? `<button class="btn btn-sm" data-action="cal-move" data-n="-1">◀</button>
@@ -115,11 +120,11 @@ const Views = {
       <button class="btn btn-accent" data-action="res-new">+ Nueva reserva</button>
     </div>`;
     let body;
-    if (ui.calView === 'dia') body = this.dayCal(d) + `<p class="small muted">Haz clic en un espacio libre de la columna de una aeronave para reservar a esa hora. Las reservas rayadas están pendientes de aprobación. Horario de operación configurado: ${U.pad(cfg.horaInicio)}:00–${U.pad(cfg.horaFin)}:00.</p>`;
-    else if (ui.calView === 'semana') body = this.weekCal(d);
-    else body = this.resList();
+    if (ui.calView === 'dia') body = this.dayCal(d, selAc) + `<p class="small muted">Haz clic en un espacio libre de la columna de una aeronave para reservar a esa hora. Las reservas rayadas están pendientes de aprobación. Horario de operación configurado: ${U.pad(cfg.horaInicio)}:00–${U.pad(cfg.horaFin)}:00.</p>`;
+    else if (ui.calView === 'semana') body = selAc ? this.acWeekCal(d, selAc) : this.weekCal(d);
+    else body = this.resList(selAc);
     return {
-      title: 'Reservas', html: head + body,
+      title: 'Reservas', html: acBar + head + body,
       after() {
         const inp = document.getElementById('calDateInput');
         if (inp) inp.addEventListener('change', () => { if (inp.value) { App.ui.calDate = inp.value; App.refresh(); } });
@@ -131,16 +136,34 @@ const Views = {
     };
   },
 
-  dayCal(date) {
+  dayCal(date, onlyAc) {
+    const acs = onlyAc ? [onlyAc] : DB.s.aircraft;
+    return this.timeGrid(acs.map(ac => {
+      const ok = DB.aircraftStatus(ac).ok;
+      return { ac, date, head: `<span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)}<div class="small muted" style="font-weight:500">${U.esc(ac.modelo)}${ok ? '' : ' · <span style="color:var(--danger)">no disponible</span>'}</div>` };
+    }));
+  },
+
+  // Calendario semanal con horas de una sola aeronave: una columna por día
+  acWeekCal(date, ac) {
+    const start = U.startOfWeek(date), today = U.today();
+    const st = DB.aircraftStatus(ac);
+    const days = Array.from({ length: 7 }, (_, i) => U.isoDate(U.addDays(start, i)));
+    const info = `<div class="card-head" style="margin-bottom:10px"><h3><span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)} · ${U.esc(ac.fabricante)} ${U.esc(ac.modelo)}</h3>${App.acBadge(ac)}</div>
+      ${st.ok ? '' : `<div class="msg danger"><b>No disponible:</b> ${U.esc(st.reasons.join(' · '))}</div>`}`;
+    return info + this.timeGrid(days.map(d => ({ ac, date: d, today: d === today, head: `${U.dayName(d)}<div class="small muted" style="font-weight:500">${U.parse(d).getDate()}/${U.parse(d).getMonth() + 1}</div>` })))
+      + `<p class="small muted">Haz clic en un espacio libre de un día para reservar ${U.esc(ac.matricula)} a esa hora. Las reservas rayadas están pendientes de aprobación.</p>`;
+  },
+
+  timeGrid(cols) {
     const cfg = DB.cfg, H0 = cfg.horaInicio, H1 = cfg.horaFin, PX = 48;
-    const acs = DB.s.aircraft;
-    const res = DB.s.reservations.filter(r => r.inicio.slice(0, 10) <= date && r.fin.slice(0, 10) >= date && !['cancelada', 'rechazada'].includes(r.estado));
+    const all = DB.s.reservations.filter(r => !['cancelada', 'rechazada'].includes(r.estado));
     const hours = Array.from({ length: H1 - H0 }, (_, i) => `<div>${U.pad(H0 + i)}:00</div>`).join('');
-    const now = new Date();
-    const nowTop = U.isoDate(now) === date ? ((now.getHours() + now.getMinutes() / 60) - H0) * PX : -1;
-    const cols = acs.map(ac => {
+    const now = new Date(), todayS = U.isoDate(now);
+    const body = cols.map(({ ac, date }) => {
       const st = DB.aircraftStatus(ac);
-      const evs = res.filter(r => r.aircraftId === ac.id).map(r => {
+      const nowTop = todayS === date ? ((now.getHours() + now.getMinutes() / 60) - H0) * PX : -1;
+      const evs = all.filter(r => r.aircraftId === ac.id && r.inicio.slice(0, 10) <= date && r.fin.slice(0, 10) >= date).map(r => {
         const s = U.parse(r.inicio), e = U.parse(r.fin);
         const sh = r.inicio.slice(0, 10) < date ? H0 : s.getHours() + s.getMinutes() / 60;
         const eh = r.fin.slice(0, 10) > date ? H1 : e.getHours() + e.getMinutes() / 60;
@@ -152,12 +175,9 @@ const Views = {
       }).join('');
       return `<div class="cal-col ${st.ok ? '' : 'blocked'}" style="height:${(H1 - H0) * PX}px" data-action="cal-click" data-ac="${ac.id}" data-date="${date}" title="${st.ok ? 'Clic para reservar' : U.esc(st.reasons.join(' · '))}">${evs}${nowTop >= 0 && nowTop <= (H1 - H0) * PX ? `<div class="cal-now" style="top:${nowTop}px"></div>` : ''}</div>`;
     }).join('');
-    return `<div class="cal-day" style="grid-template-columns:60px repeat(${acs.length}, minmax(110px,1fr))">
-      <div class="cal-head"><div></div>${acs.map(ac => {
-        const ok = DB.aircraftStatus(ac).ok;
-        return `<div><span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)}<div class="small muted" style="font-weight:500">${U.esc(ac.modelo)}${ok ? '' : ' · <span style="color:var(--danger)">no disponible</span>'}</div></div>`;
-      }).join('')}</div>
-      <div class="cal-times">${hours}</div>${cols}</div>`;
+    return `<div class="cal-day" style="grid-template-columns:60px repeat(${cols.length}, minmax(110px,1fr))">
+      <div class="cal-head"><div></div>${cols.map(c => `<div class="${c.today ? 'today' : ''}">${c.head}</div>`).join('')}</div>
+      <div class="cal-times">${hours}</div>${body}</div>`;
   },
 
   weekCal(date) {
@@ -172,9 +192,9 @@ const Views = {
       </tbody></table></div><p class="small muted">Haz clic en una celda para reservar ese día.</p>`;
   },
 
-  resList() {
+  resList(onlyAc) {
     const f = App.ui.resFilter, me = App.me, nowS = U.isoDT(new Date());
-    let list = DB.s.reservations.slice();
+    let list = DB.s.reservations.filter(r => !onlyAc || r.aircraftId === onlyAc.id);
     if (f === 'historial') list = list.filter(r => r.inicio >= U.isoDate(U.addDays(U.today(), -60)) && r.fin < nowS);
     else list = list.filter(r => r.fin >= nowS || r.estado === 'pendiente');
     if (f === 'mias') list = list.filter(r => r.pilotId === me.id);
@@ -492,7 +512,7 @@ const Views = {
     });
     const html = `<div class="toolbar"><span class="spacer"></span><button class="btn btn-accent" data-action="user-new">+ Nuevo usuario</button></div>
       <div class="card">${App.table(['Nombre', 'Perfil', 'Licencia', 'Vence licencia', 'Vence médico', { t: 'Horas', c: 'num' }, 'Habilitado en', { t: 'Saldo', c: 'num' }, 'Estado', ''], rows)}</div>
-      <p class="small muted">Un piloto queda restringido para reservar si su licencia o certificado médico está vencido, si no está habilitado en la aeronave o si su saldo deudor supera el límite configurado. El administrador puede forzar una reserva si corresponde.</p>`;
+      <p class="small muted">Un piloto queda restringido para reservar si su licencia o certificado médico está vencido, si no está habilitado en la aeronave o si su saldo deudor supera el límite configurado.</p>`;
     return { title: 'Pilotos y usuarios', html };
   },
 

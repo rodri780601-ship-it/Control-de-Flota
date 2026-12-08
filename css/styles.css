@@ -213,6 +213,9 @@ table.t tr.row-warn td { background: #fffcf2; }
 .cal-head { display: contents; }
 .cal-head > div { background: #f6f8fb; padding: 10px 8px; font-weight: 700; text-align: center; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); font-size: 13px; }
 .cal-head > div:first-child { border-left: 0; }
+.cal-head > div.today { background: var(--amber); color: var(--navy); }
+.ac-picker { flex-wrap: wrap; gap: 6px; }
+.ac-picker .btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
 .cal-times { position: relative; }
 .cal-times div { height: 48px; font-size: 11px; color: var(--ink-2); text-align: right; padding: 2px 6px 0 0; border-top: 1px solid var(--line); font-family: var(--mono); }
 .cal-col { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(180deg, var(--line) 0 1px, transparent 1px 24px); cursor: copy; }

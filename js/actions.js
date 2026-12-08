@@ -6,6 +6,7 @@ const Actions = {
 
   /* ---------------- Calendario ---------------- */
   'cal-view'(d) { App.ui.calView = d.v; App.refresh(); },
+  'cal-ac'(d) { App.ui.calAc = d.ac; if (d.ac && App.ui.calView !== 'lista') App.ui.calView = 'semana'; App.refresh(); },
   'cal-today'() { App.ui.calDate = U.today(); App.refresh(); },
   'cal-move'(d) { App.ui.calDate = U.isoDate(U.addDays(App.ui.calDate, Number(d.n) * (App.ui.calView === 'semana' ? 7 : 1))); App.refresh(); },
   'cal-click'(d, el, e) {
@@ -47,10 +48,7 @@ const Actions = {
     const ast = DB.aircraftStatus(ac);
     const pst = DB.pilotStatus(DB.user(pilotId), r.aircraftId);
     const block = [...ast.reasons.map(x => `${ac.matricula}: ${x}`), ...pst.reasons];
-    if (block.length) {
-      if (isAdmin && d.forzar) warnings.push(...block.map(b => 'Forzado: ' + b));
-      else errors.push(...block);
-    }
+    errors.push(...block);
     warnings.push(...pst.warnings);
     // ¿Alcanza el mantenimiento para la duración estimada?
     const estTach = durH * 0.8;
@@ -95,7 +93,6 @@ const Actions = {
         { n: 'horaIni', l: 'Desde', t: 'time', v: v.horaIni, req: 1, step: 900 },
         { n: 'horaFin', l: 'Hasta', t: 'time', v: v.horaFin, req: 1, step: 900 },
         { n: 'notas', l: 'Observaciones', t: 'textarea', v: v.notas, full: 1, ph: 'Ruta, pasajeros, instructor, etc.' },
-        App.isAdmin ? { n: 'forzar', l: 'Forzar reserva aunque existan restricciones de aeronave o piloto', t: 'checkbox', full: 1 } : null,
         { t: 'html', html: '<div id="resCheck"></div>' }
       ],
       submit: existing ? 'Guardar cambios' : 'Reservar',
