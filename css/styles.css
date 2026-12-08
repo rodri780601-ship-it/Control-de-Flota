@@ -126,6 +126,9 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .kpi .value { font-size: 26px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .kpi .sub { font-size: 12px; color: var(--ink-2); }
 .kpi.accent { background: var(--navy); color: #fff; }
+.pdf-group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px; background: #fff; border-radius: 10px; box-shadow: var(--shadow); }
+.pdf-group .pdf-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-2); padding: 0 6px 0 8px; }
+.pdf-group .btn:hover { border-color: var(--navy); color: var(--navy); }
 .kpi.link { cursor: pointer; transition: transform .15s, box-shadow .15s; }
 .kpi.link:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15, 42, 68, .15); }
 .kpi.accent .label, .kpi.accent .sub { color: #a9c0da; }

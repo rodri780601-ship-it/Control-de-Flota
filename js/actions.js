@@ -6,6 +6,160 @@ const Actions = {
 
   /* ---------------- Calendario ---------------- */
   'cal-view'(d) { App.ui.calView = d.v; App.refresh(); },
+  'pdf-report'(d) {
+    try { Actions.pdfReport(d.k); App.toast('PDF descargado'); }
+    catch (e) { console.error(e); App.toast('No fue posible generar el PDF: ' + e.message, true); }
+  },
+  pdfReport(k) {
+    const { s, n, from, fl, mr, sum, pil, totH } = Views.repData();
+    const sub = `Período: ${U.fmtDate(from)} al ${U.fmtDate(U.today())} (últimos ${n} meses)`;
+    const acN = a => a.matricula + ' · ' + a.modelo;
+    const tipoRes = t => (RES_TIPOS.find(x => x[0] === t) || [, t || '—'])[1];
+    const fname = t => `${t}_${U.today()}.pdf`;
+    const pct = (a, b) => b ? U.num(a / b * 100, 0) + '%' : '—';
+
+    if (k === 'vuelos') {
+      const doc = new PDF.Doc('Reporte de vuelos', sub);
+      const tach = fl.reduce((t, f) => t + (f.tachFin - f.tachIni), 0), ing = sum.reduce((t, x) => t + x.ing, 0), L = sum.reduce((t, x) => t + x.L, 0);
+      doc.kpis([['Vuelos', U.int(fl.length)], ['Horas de horómetro', U.num(totH)], ['Horas de tacómetro', U.num(tach)], ['Aterrizajes', U.int(sum.reduce((t, x) => t + x.at, 0))], ['Combustible consumido', U.int(L) + ' L'], ['Ingresos por vuelos', U.money(ing)]]);
+      doc.h2('Resumen por aeronave');
+      doc.table([{ t: 'Aeronave', w: 3 }, { t: 'Vuelos', a: 'r' }, { t: 'Horas', a: 'r' }, { t: '% del total', a: 'r' }, { t: 'Aterrizajes', a: 'r' }, { t: 'Litros', a: 'r' }, { t: 'L/h', a: 'r' }, { t: 'Tarifa/h', w: 1.3, a: 'r' }, { t: 'Ingresos', w: 1.5, a: 'r' }],
+        sum.map(x => [acN(x.a), x.n, U.num(x.h), pct(x.h, totH), x.at, U.int(x.L), x.h ? U.num(x.L / x.h) : '—', U.money(x.a.tarifaHora), U.money(x.ing)]),
+        { total: ['Total', fl.length, U.num(totH), '100%', sum.reduce((t, x) => t + x.at, 0), U.int(L), totH ? U.num(L / totH) : '—', '', U.money(ing)] });
+      doc.h2('Resumen por piloto');
+      doc.table([{ t: 'Piloto', w: 3 }, { t: 'Vuelos', a: 'r' }, { t: 'Horas', a: 'r' }, { t: '% del total', a: 'r' }, { t: 'Cargos', w: 1.5, a: 'r' }],
+        pil.map(x => [x.u.nombre, x.n, U.num(x.h), pct(x.h, totH), U.money(x.ing)]));
+      doc.h2('Detalle de vuelos');
+      doc.table([{ t: 'Fecha', w: 1.1 }, { t: 'Aeronave', w: 1 }, { t: 'Piloto', w: 2 }, { t: 'Tipo', w: 1.3 }, { t: 'Ruta', w: 1.4 }, { t: 'Horómetro', w: 1.6, a: 'r' }, { t: 'Tiempo', w: 0.8, a: 'r' }, { t: 'Tach', w: 0.7, a: 'r' }, { t: 'Aterr.', w: 0.7, a: 'r' }, { t: 'Comb. L', w: 0.8, a: 'r' }, { t: 'L/h', w: 0.7, a: 'r' }, { t: 'Aceite qt', w: 0.9, a: 'r' }, { t: 'Cargo', w: 1.2, a: 'r' }, { t: 'Novedades', w: 2.2, wrap: true }],
+        fl.slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hobbsIni - b.hobbsIni).map(f => [U.fmtDate(f.fecha), DB.acName(f.aircraftId), DB.userName(f.pilotId), tipoRes(f.tipo), `${f.origen || ''} -> ${f.destino || ''}`,
+          `${U.num(f.hobbsIni)} – ${U.num(f.hobbsFin)}`, U.num(f.hobbsFin - f.hobbsIni), U.num(f.tachFin - f.tachIni), f.aterrizajes || 0, f.combCargadoL ? U.int(f.combCargadoL) : '—', f.consumoLh ? U.num(f.consumoLh) : '—', f.aceiteQt ? U.num(f.aceiteQt) : '—', U.money(f.costo), f.novedades || '']), { size: 7 });
+      doc.para('Horómetro: tiempo real con el motor encendido, base habitual del cobro. Tach: horas de tacómetro, que avanzan según las RPM del motor y se usan para el mantenimiento. L/h: consumo real calculado con el combustible al inicio menos el remanente informado.');
+      return doc.save(fname('reporte_vuelos'));
+    }
+
+    if (k === 'mant') {
+      const doc = new PDF.Doc('Reporte de mantenimiento', sub);
+      const mc = sum.reduce((t, x) => t + x.mc, 0), dias = sum.reduce((t, x) => t + x.dias, 0);
+      const items = s.maintItems.map(i => ({ i, st: DB.itemStatus(i), ac: DB.ac(i.aircraftId) })).filter(x => x.ac);
+      const open = s.squawks.filter(q => q.estado === 'abierta');
+      const tierra = s.aircraft.filter(a => !DB.aircraftStatus(a).ok);
+      doc.kpis([['Trabajos en el período', U.int(mr.length)], ['Costo total', U.money(mc)], ['Costo por hora volada', totH ? U.money(mc / totH) : '—'], ['Días en taller', U.int(dias)], ['Aeronaves en tierra', `${tierra.length} de ${s.aircraft.length}`], ['Vencidas / próximas', `${items.filter(x => x.st.estado === 'vencido').length} / ${items.filter(x => x.st.estado === 'proximo').length}`]]);
+      doc.h2('Estado de la flota');
+      doc.table([{ t: 'Aeronave', w: 2.2 }, { t: 'Estado', w: 1.2 }, { t: 'Horómetro', a: 'r' }, { t: 'Tacómetro', a: 'r' }, { t: 'Motivos y avisos', w: 6, wrap: true }],
+        s.aircraft.map(a => { const st = DB.aircraftStatus(a); return [acN(a), st.ok ? 'Disponible' : 'En tierra', U.num(a.hobbs), U.num(a.tach), [...st.reasons, ...st.warnings].join(' · ') || 'Sin observaciones']; }));
+      doc.h2('Costos por aeronave');
+      doc.table([{ t: 'Aeronave', w: 3 }, { t: 'Trabajos', a: 'r' }, { t: 'Días en taller', a: 'r' }, { t: 'Horas voladas', a: 'r' }, { t: 'Costo', w: 1.5, a: 'r' }, { t: 'Costo por hora', w: 1.5, a: 'r' }],
+        sum.map(x => [acN(x.a), mr.filter(r => r.aircraftId === x.a.id).length, x.dias, U.num(x.h), U.money(x.mc), x.h ? U.money(x.mc / x.h) : '—']),
+        { total: ['Total', mr.length, dias, U.num(totH), U.money(mc), totH ? U.money(mc / totH) : '—'] });
+      doc.h2('Programa de mantenimiento');
+      const ord = { vencido: 0, proximo: 1, ok: 2 }, est = { vencido: 'VENCIDO', proximo: 'Próximo', ok: 'Al día' };
+      doc.table([{ t: 'Aeronave', w: 1 }, { t: 'Tarea', w: 3 }, { t: 'Intervalo', w: 1.6 }, { t: 'Última', w: 1.6 }, { t: 'Próxima', w: 1.6 }, { t: 'Restante', w: 1.4, a: 'r' }, { t: 'Proyección', w: 1.1 }, { t: 'Estado', w: 0.9 }],
+        items.sort((a, b) => a.ac.matricula.localeCompare(b.ac.matricula) || ord[a.st.estado] - ord[b.st.estado]).map(({ i, st, ac }) => [ac.matricula, i.nombre,
+          [i.intervaloHoras ? `${i.intervaloHoras} h` : '', i.intervaloMeses ? `${i.intervaloMeses} meses` : ''].filter(Boolean).join(' o '),
+          [i.ultimaFecha ? U.fmtDate(i.ultimaFecha) : '', i.intervaloHoras ? `${U.num(i.ultimoTach)} h` : ''].filter(Boolean).join(' · ') || '—',
+          [st.nextTach !== null ? `${U.num(st.nextTach)} h` : '', st.nextDate ? U.fmtDate(st.nextDate) : ''].filter(Boolean).join(' · ') || '—',
+          [st.remH !== null ? `${U.num(st.remH)} h` : '', st.remD !== null ? `${st.remD} días` : ''].filter(Boolean).join(' / ') || '—',
+          st.proyeccion ? U.fmtDate(st.proyeccion) : '—', est[st.estado]]), { size: 7 });
+      doc.h2('Novedades técnicas abiertas');
+      const sev = { menor: 'Menor', mayor: 'Mayor', grounding: 'Impide el vuelo' };
+      doc.table([{ t: 'Fecha', w: 1 }, { t: 'Aeronave', w: 1 }, { t: 'Descripción', w: 6, wrap: true }, { t: 'Severidad', w: 1.4 }, { t: 'Reportado por', w: 2 }],
+        open.sort((a, b) => b.fecha.localeCompare(a.fecha)).map(q => [U.fmtDate(q.fecha), DB.acName(q.aircraftId), q.descripcion, sev[q.severidad] || q.severidad, DB.userName(q.reportadoPor)]), { empty: 'Sin novedades abiertas.' });
+      doc.h2('Motores y hélices');
+      doc.table([{ t: 'Aeronave', w: 1 }, { t: 'Motor', w: 3 }, { t: 'TSO motor', a: 'r' }, { t: 'TBO motor', a: 'r' }, { t: 'Restante', a: 'r' }, { t: 'Avance', a: 'r' }, { t: 'Hélice', w: 2.5 }, { t: 'TSO / TBO hélice', w: 1.4, a: 'r' }],
+        s.aircraft.map(a => [a.matricula, a.motor || '—', U.num(a.motorTSO), U.int(a.motorTBO), U.num(a.motorTBO - a.motorTSO) + ' h', pct(a.motorTSO, a.motorTBO), a.helice || '—', `${U.num(a.heliceTSO)} / ${U.int(a.heliceTBO)}`]));
+      doc.h2('Trabajos realizados en el período');
+      doc.table([{ t: 'Fecha', w: 1 }, { t: 'Aeronave', w: 0.9 }, { t: 'Tipo', w: 1.2 }, { t: 'Descripción', w: 4.5, wrap: true }, { t: 'Tach', w: 0.8, a: 'r' }, { t: 'CMA', w: 1.8 }, { t: 'OT', w: 0.9 }, { t: 'Días', w: 0.6, a: 'r' }, { t: 'Costo', w: 1.2, a: 'r' }],
+        mr.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(r => [U.fmtDate(r.fecha), DB.acName(r.aircraftId), (MANT_TIPOS.find(t => t[0] === r.tipo) || [, r.tipo])[1], r.descripcion, U.num(r.tach), r.cma || '—', r.ot || '—', r.diasFuera || 0, U.money(r.costo)]),
+        { total: ['Total', '', '', `${mr.length} trabajos`, '', '', '', dias, U.money(mc)], size: 7 });
+      doc.para('Los intervalos de mantenimiento son referenciales: verifíquelos con el manual del fabricante, las directivas de aeronavegabilidad, la normativa DGAC y su CMA. La proyección estima la fecha en que se alcanzan las horas según el uso de los últimos 90 días.');
+      return doc.save(fname('reporte_mantenimiento'));
+    }
+
+    if (k === 'comb') {
+      const doc = new PDF.Doc('Reporte de combustible', sub);
+      const fs = s.fuelStock, logs = s.fuelLogs.filter(l => l.fecha >= from), cargas = logs.filter(l => l.origen !== 'ajuste');
+      const buys = (s.fuelPurchases || []).filter(p => p.fecha >= from);
+      const L = sum.reduce((t, x) => t + x.L, 0), Lc = cargas.reduce((t, l) => t + l.litros, 0);
+      const orig = o => o === 'ajuste' ? 'Medición / ajuste' : (COMB_ORIGEN.find(x => x[0] === o) || [, o])[1];
+      doc.kpis([['Estanque del club', `${U.int(fs.litros)} / ${U.int(fs.capacidad)} L`], ['Precio de referencia', U.money(DB.cfg.precioAvgas) + ' / L'], ['Litros cargados', U.int(Lc) + ' L'], ['Litros consumidos', U.int(L) + ' L'], ['Consumo promedio', totH ? U.num(L / totH) + ' L/h' : '—'], ['Compras de AVGAS', `${U.int(buys.reduce((t, p) => t + p.litros, 0))} L`]]);
+      doc.h2('Consumo por aeronave');
+      doc.table([{ t: 'Aeronave', w: 3 }, { t: 'Horas', a: 'r' }, { t: 'Litros consumidos', w: 1.3, a: 'r' }, { t: 'L/h real', a: 'r' }, { t: 'L/h nominal', a: 'r' }, { t: 'Desvío', a: 'r' }, { t: 'Capacidad', a: 'r' }, { t: 'Utilizable', a: 'r' }],
+        sum.map(x => { const r = x.h ? x.L / x.h : 0, dv = r ? (r / x.a.consumoLh - 1) * 100 : null; return [acN(x.a), U.num(x.h), U.int(x.L) + ' L', r ? U.num(r) : '—', U.num(x.a.consumoLh), dv === null ? '—' : (dv > 0 ? '+' : '') + U.num(dv, 0) + '%', U.int(x.a.combCapL) + ' L', U.int(x.a.combUsableL) + ' L']; }),
+        { total: ['Total', U.num(totH), U.int(L) + ' L', totH ? U.num(L / totH) : '—', '', '', '', ''] });
+      doc.h2('Cargas por aeronave');
+      doc.table([{ t: 'Aeronave', w: 3 }, { t: 'Cargas', a: 'r' }, { t: 'Litros', a: 'r' }, { t: 'Del estanque del club', w: 1.5, a: 'r' }, { t: 'Externo', a: 'r' }, { t: 'Valor', w: 1.3, a: 'r' }],
+        s.aircraft.map(a => { const c = cargas.filter(l => l.aircraftId === a.id), club = c.filter(l => l.origen === 'club').reduce((t, l) => t + l.litros, 0), tot = c.reduce((t, l) => t + l.litros, 0);
+          return [acN(a), c.length, U.int(tot) + ' L', U.int(club) + ' L', U.int(tot - club) + ' L', U.money(c.reduce((t, l) => t + l.litros * (l.precioL || 0), 0))]; }),
+        { total: ['Total', cargas.length, U.int(Lc) + ' L', U.int(cargas.filter(l => l.origen === 'club').reduce((t, l) => t + l.litros, 0)) + ' L', U.int(cargas.filter(l => l.origen !== 'club').reduce((t, l) => t + l.litros, 0)) + ' L', U.money(cargas.reduce((t, l) => t + l.litros * (l.precioL || 0), 0))] });
+      doc.h2('Compras de AVGAS para el estanque');
+      doc.table([{ t: 'Fecha' }, { t: 'Litros', a: 'r' }, { t: 'Precio por litro', a: 'r' }, { t: 'Total', w: 1.3, a: 'r' }, { t: 'Proveedor', w: 3 }, { t: 'Documento', w: 2 }],
+        buys.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(p => [U.fmtDate(p.fecha), U.int(p.litros) + ' L', U.money(p.precioL), U.money(p.litros * p.precioL), p.proveedor || '—', p.documento || '—']), { empty: 'Sin compras en el período.' });
+      doc.h2('Detalle de cargas y ajustes');
+      doc.table([{ t: 'Fecha', w: 1 }, { t: 'Aeronave', w: 0.9 }, { t: 'Litros', w: 0.8, a: 'r' }, { t: 'Origen', w: 2.4 }, { t: 'Precio/L', w: 0.9, a: 'r' }, { t: 'Valor', w: 1.1, a: 'r' }, { t: 'Registrado por', w: 1.8 }, { t: 'Notas', w: 3, wrap: true }],
+        logs.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(l => [U.fmtDate(l.fecha), DB.acName(l.aircraftId), U.int(l.litros) + ' L', orig(l.origen), l.origen === 'ajuste' ? '—' : U.money(l.precioL), l.origen === 'ajuste' ? '—' : U.money(l.litros * (l.precioL || 0)), DB.userName(l.userId), l.notas || '']), { size: 7 });
+      doc.para('Consumo real: combustible al inicio de cada vuelo menos el remanente informado al terminar. Un desvío sostenido de más de ±12% respecto del consumo nominal merece revisión.');
+      return doc.save(fname('reporte_combustible'));
+    }
+
+    if (k === 'res') {
+      const doc = new PDF.Doc('Reporte de reservas', `Desde ${U.fmtDate(from)} (últimos ${n} meses y reservas futuras)`);
+      const list = s.reservations.filter(r => r.inicio.slice(0, 10) >= from).sort((a, b) => a.inicio.localeCompare(b.inicio));
+      const hrs = r => Math.max(0, (U.parse(r.fin) - U.parse(r.inicio)) / 36e5);
+      const cnt = e => list.filter(r => r.estado === e).length;
+      const activas = list.filter(r => !['cancelada', 'rechazada'].includes(r.estado));
+      doc.kpis([['Reservas', U.int(list.length)], ['Confirmadas', U.int(cnt('confirmada'))], ['Pendientes', U.int(cnt('pendiente'))], ['Completadas', U.int(cnt('completada'))], ['Canceladas', U.int(cnt('cancelada') + cnt('rechazada'))], ['Horas reservadas', U.num(activas.reduce((t, r) => t + hrs(r), 0))]]);
+      doc.h2('Resumen por aeronave');
+      doc.table([{ t: 'Aeronave', w: 3 }, { t: 'Reservas', a: 'r' }, { t: 'Confirmadas', a: 'r' }, { t: 'Pendientes', a: 'r' }, { t: 'Completadas', a: 'r' }, { t: 'Canceladas / rechazadas', w: 1.5, a: 'r' }, { t: 'Horas reservadas', w: 1.2, a: 'r' }],
+        s.aircraft.map(a => { const l = list.filter(r => r.aircraftId === a.id), c = e => l.filter(r => r.estado === e).length;
+          return [acN(a), l.length, c('confirmada'), c('pendiente'), c('completada'), c('cancelada') + c('rechazada'), U.num(l.filter(r => !['cancelada', 'rechazada'].includes(r.estado)).reduce((t, r) => t + hrs(r), 0))]; }));
+      doc.h2('Resumen por piloto');
+      doc.table([{ t: 'Piloto', w: 3 }, { t: 'Reservas', a: 'r' }, { t: 'Completadas', a: 'r' }, { t: 'Canceladas / rechazadas', w: 1.5, a: 'r' }, { t: 'Horas reservadas', w: 1.2, a: 'r' }],
+        [...new Set(list.map(r => r.pilotId))].map(id => { const l = list.filter(r => r.pilotId === id);
+          return [DB.userName(id), l.length, l.filter(r => r.estado === 'completada').length, l.filter(r => ['cancelada', 'rechazada'].includes(r.estado)).length, U.num(l.filter(r => !['cancelada', 'rechazada'].includes(r.estado)).reduce((t, r) => t + hrs(r), 0))]; })
+          .sort((a, b) => b[1] - a[1]));
+      doc.h2('Detalle de reservas');
+      const estN = { pendiente: 'Pendiente', confirmada: 'Confirmada', completada: 'Completada', cancelada: 'Cancelada', rechazada: 'Rechazada' };
+      doc.table([{ t: 'Fecha', w: 1.3 }, { t: 'Horario', w: 1.6 }, { t: 'Aeronave', w: 0.9 }, { t: 'Piloto', w: 2 }, { t: 'Tipo', w: 1.5 }, { t: 'Destino', w: 1 }, { t: 'Estado', w: 1 }, { t: 'Notas', w: 3.2, wrap: true }],
+        list.map(r => [`${U.dayName(r.inicio)} ${U.fmtDate(r.inicio)}`, `${U.fmtTime(r.inicio)} – ${U.fmtTime(r.fin)}${r.fin.slice(0, 10) !== r.inicio.slice(0, 10) ? ' (' + U.fmtDate(r.fin) + ')' : ''}`, DB.acName(r.aircraftId), DB.userName(r.pilotId), tipoRes(r.tipo), r.destino || '—', estN[r.estado] || r.estado, r.notas || '']), { size: 7 });
+      return doc.save(fname('reporte_reservas'));
+    }
+  },
+  'rep-kpi'(d) {
+    const { n, fl, mr, sum, pil, totH } = Views.repData();
+    const per = `<p class="small muted">Período: últimos ${n} meses.</p>`;
+    const acCell = a => `<td><span class="dot" style="background:${a.color}"></span> <b>${U.esc(a.matricula)}</b> <span class="muted small">${U.esc(a.modelo)}</span></td>`;
+    const tot = (label, cols) => `<tr style="font-weight:700"><td>${label}</td>${cols.map(c => `<td class="num">${c}</td>`).join('')}</tr>`;
+    if (d.k === 'horas') {
+      App.modal('Horas voladas', per + `<h4>Por aeronave</h4>${App.table(['Aeronave', { t: 'Vuelos', c: 'num' }, { t: 'Horas', c: 'num' }, { t: '% del total', c: 'num' }, { t: 'Aterrizajes', c: 'num' }],
+        [...sum.map(x => `<tr>${acCell(x.a)}<td class="num">${x.n}</td><td class="num">${U.num(x.h)}</td><td class="num">${totH ? U.num(x.h / totH * 100, 0) : 0}%</td><td class="num">${x.at}</td></tr>`),
+          tot('Total', [fl.length, U.num(totH), '100%', sum.reduce((t, x) => t + x.at, 0)])])}
+        <h4 class="section">Por piloto</h4>${App.table(['Piloto', { t: 'Vuelos', c: 'num' }, { t: 'Horas', c: 'num' }, { t: '% del total', c: 'num' }],
+        pil.map(x => `<tr><td>${U.esc(x.u.nombre)}</td><td class="num">${x.n}</td><td class="num">${U.num(x.h)}</td><td class="num">${totH ? U.num(x.h / totH * 100, 0) : 0}%</td></tr>`), 'Sin vuelos en el período')}`);
+    }
+    if (d.k === 'ingresos') {
+      const ing = sum.reduce((t, x) => t + x.ing, 0);
+      App.modal('Ingresos por vuelos', per + `<h4>Por aeronave</h4>${App.table(['Aeronave', { t: 'Horas', c: 'num' }, { t: 'Tarifa/h', c: 'num' }, { t: 'Ingresos', c: 'num' }, { t: '% del total', c: 'num' }],
+        [...sum.map(x => `<tr>${acCell(x.a)}<td class="num">${U.num(x.h)}</td><td class="num">${U.money(x.a.tarifaHora)}</td><td class="num">${U.money(x.ing)}</td><td class="num">${ing ? U.num(x.ing / ing * 100, 0) : 0}%</td></tr>`),
+          tot('Total', [U.num(totH), '', U.money(ing), '100%'])])}
+        <h4 class="section">Por piloto</h4>${App.table(['Piloto', { t: 'Vuelos', c: 'num' }, { t: 'Horas', c: 'num' }, { t: 'Cargos', c: 'num' }],
+        pil.slice().sort((a, b) => b.ing - a.ing).map(x => `<tr><td>${U.esc(x.u.nombre)}</td><td class="num">${x.n}</td><td class="num">${U.num(x.h)}</td><td class="num">${U.money(x.ing)}</td></tr>`), 'Sin vuelos en el período')}`);
+    }
+    if (d.k === 'mant') {
+      const mc = sum.reduce((t, x) => t + x.mc, 0);
+      App.modal('Costo de mantenimiento', per + `<h4>Por aeronave</h4>${App.table(['Aeronave', { t: 'Trabajos', c: 'num' }, { t: 'Días en taller', c: 'num' }, { t: 'Costo', c: 'num' }, { t: 'Por hora volada', c: 'num' }],
+        [...sum.map(x => `<tr>${acCell(x.a)}<td class="num">${mr.filter(r => r.aircraftId === x.a.id).length}</td><td class="num">${x.dias}</td><td class="num">${U.money(x.mc)}</td><td class="num">${x.h ? U.money(x.mc / x.h) : '—'}</td></tr>`),
+          tot('Total', [mr.length, sum.reduce((t, x) => t + x.dias, 0), U.money(mc), totH ? U.money(mc / totH) : '—'])])}
+        <h4 class="section">Trabajos realizados</h4><div class="card">${Views.maintRecordsTable(mr)}</div>`);
+    }
+    if (d.k === 'comb') {
+      const L = sum.reduce((t, x) => t + x.L, 0);
+      App.modal('Combustible consumido', per + App.table(['Aeronave', { t: 'Horas', c: 'num' }, { t: 'Litros', c: 'num' }, { t: 'L/h real', c: 'num' }, { t: 'L/h nominal', c: 'num' }, { t: 'Desvío', c: 'num' }],
+        [...sum.map(x => { const r = x.h ? x.L / x.h : 0, dv = r ? (r / x.a.consumoLh - 1) * 100 : null;
+          return `<tr>${acCell(x.a)}<td class="num">${U.num(x.h)}</td><td class="num">${U.int(x.L)} L</td><td class="num">${r ? U.num(r) : '—'}</td><td class="num">${U.num(x.a.consumoLh)}</td><td class="num">${dv === null ? '—' : `<span style="color:${Math.abs(dv) > 12 ? 'var(--danger)' : 'inherit'}">${dv > 0 ? '+' : ''}${U.num(dv, 0)}%</span>`}</td></tr>`; }),
+          tot('Total', [U.num(totH), U.int(L) + ' L', totH ? U.num(L / totH) : '—', '', ''])])
+        + '<p class="small muted">Litros consumidos según el combustible al inicio de cada vuelo menos el remanente informado. Desvíos sobre ±12% se marcan en rojo.</p>');
+    }
+  },
   'maint-kpi'(d) {
     const ac = d.ac ? DB.ac(d.ac) : null, s = DB.s, suf = ac ? ` · ${ac.matricula}` : '';
     const byAc = x => !ac || x.aircraftId === ac.id;

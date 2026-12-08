@@ -620,7 +620,7 @@ const Views = {
     return out;
   },
 
-  reportes() {
+  repData() {
     const s = DB.s, n = App.ui.repMeses;
     const months = this.lastMonths(n);
     const from = months[0].key + '-01';
@@ -632,15 +632,23 @@ const Views = {
       const mc = mr.filter(r => r.aircraftId === a.id).reduce((t, r) => t + Number(r.costo || 0), 0);
       return { a, n: f.length, h, at: f.reduce((t, x) => t + (x.aterrizajes || 0), 0), L: f.reduce((t, x) => t + (x.consumidoL || 0), 0), q: s.oilLogs.filter(o => o.aircraftId === a.id && o.tipo === 'reposicion' && o.fecha >= from).reduce((t, o) => t + o.qt, 0), ing: f.reduce((t, x) => t + (x.costo || 0), 0), mc, dias: mr.filter(r => r.aircraftId === a.id).reduce((t, r) => t + (r.diasFuera || 0), 0) };
     });
-    const pil = DB.pilots().map(u => ({ u, h: fl.filter(f => f.pilotId === u.id).reduce((t, f) => t + f.hobbsFin - f.hobbsIni, 0) })).filter(x => x.h > 0).sort((a, b) => b.h - a.h);
+    const pil = DB.pilots().map(u => { const f = fl.filter(x => x.pilotId === u.id); return { u, n: f.length, h: f.reduce((t, x) => t + x.hobbsFin - x.hobbsIni, 0), ing: f.reduce((t, x) => t + (x.costo || 0), 0) }; }).filter(x => x.h > 0).sort((a, b) => b.h - a.h);
     const totH = sum.reduce((t, x) => t + x.h, 0);
+    return { s, n, months, from, fl, mr, sum, pil, totH };
+  },
+
+  reportes() {
+    const { s, n, months, fl, sum, pil, totH } = this.repData();
+    const exp = [['vuelos', '✈', 'Vuelos', 'Horas, pilotos y detalle de cada vuelo'], ['mant', '🔧', 'Mantenimiento', 'Estado, programa, novedades y costos'],
+      ['comb', '⛽', 'Combustible', 'Consumo, cargas y compras de AVGAS'], ['res', '📅', 'Reservas', 'Uso por aeronave, piloto y detalle']];
     const html = `<div class="toolbar"><select id="repN">${[[3, 'Últimos 3 meses'], [6, 'Últimos 6 meses'], [12, 'Últimos 12 meses']].map(([v, l]) => `<option value="${v}" ${n == v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="spacer"></span>
-        <button class="btn" data-action="export-flights-all">⬇ Vuelos</button><button class="btn" data-action="export-maint">⬇ Mantenimiento</button><button class="btn" data-action="export-fuel">⬇ Combustible</button><button class="btn" data-action="export-res">⬇ Reservas</button><button class="btn" onclick="window.print()">🖨 Imprimir</button></div>
+        <div class="pdf-group"><span class="pdf-label">Descargar PDF</span>${exp.map(([k, ico, t, sub]) => `<button class="btn" data-action="pdf-report" data-k="${k}" title="${sub} · últimos ${n} meses">${ico} ${t}</button>`).join('')}</div>
+        <button class="btn" onclick="window.print()">🖨 Imprimir</button></div>
       <div class="grid g4">
-        <div class="card kpi accent"><div class="label">Horas voladas</div><div class="value">${U.num(totH)}</div><div class="sub">${fl.length} vuelos</div></div>
-        <div class="card kpi"><div class="label">Ingresos por vuelos</div><div class="value">${U.money(sum.reduce((t, x) => t + x.ing, 0))}</div></div>
-        <div class="card kpi"><div class="label">Costo de mantenimiento</div><div class="value">${U.money(sum.reduce((t, x) => t + x.mc, 0))}</div><div class="sub">${U.money(totH ? sum.reduce((t, x) => t + x.mc, 0) / totH : 0)} por hora volada</div></div>
-        <div class="card kpi"><div class="label">Combustible consumido</div><div class="value">${U.int(sum.reduce((t, x) => t + x.L, 0))} L</div></div>
+        <div class="card kpi link accent" data-action="rep-kpi" data-k="horas"><div class="label">Horas voladas</div><div class="value">${U.num(totH)}</div><div class="sub">${fl.length} vuelos</div></div>
+        <div class="card kpi link" data-action="rep-kpi" data-k="ingresos"><div class="label">Ingresos por vuelos</div><div class="value">${U.money(sum.reduce((t, x) => t + x.ing, 0))}</div></div>
+        <div class="card kpi link" data-action="rep-kpi" data-k="mant"><div class="label">Costo de mantenimiento</div><div class="value">${U.money(sum.reduce((t, x) => t + x.mc, 0))}</div><div class="sub">${U.money(totH ? sum.reduce((t, x) => t + x.mc, 0) / totH : 0)} por hora volada</div></div>
+        <div class="card kpi link" data-action="rep-kpi" data-k="comb"><div class="label">Combustible consumido</div><div class="value">${U.int(sum.reduce((t, x) => t + x.L, 0))} L</div></div>
       </div>
       <div class="grid g2 section">
         <div class="card span2"><div class="card-head"><h3>Horas voladas por mes y aeronave</h3></div><canvas class="chart tall" id="chRepMes"></canvas></div>

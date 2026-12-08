@@ -34,7 +34,8 @@ MÓDULOS
   · Aceite: reposiciones y cambios, consumo qt/h desde el último cambio con alerta de exceso.
   · Cuentas de socios: cargos por vuelo (tarifa húmeda o seca, por horómetro o tacómetro),
     reembolsos de combustible externo, cuotas sociales, pagos y estado de cuenta.
-  · Reportes con gráficos y exportación CSV (Excel). Avisos para los socios.
+  · Reportes con gráficos, detalle por recuadro y descarga en PDF (vuelos, mantenimiento,
+    combustible y reservas). Exportación CSV (Excel) en cada sección. Avisos para los socios.
   · Configuración, respaldo/restauración JSON y registro de actividad.
 
 IMPORTANTE: DÓNDE SE GUARDAN LOS DATOS
@@ -62,6 +63,7 @@ ESTRUCTURA
   js/util.js        Utilidades (fechas, formatos, SHA-256, CSV)
   js/store.js       Modelo de datos, reglas de negocio y datos de demostración
   js/charts.js      Gráficos
+  js/pdf.js         Generador de reportes PDF (sin librerías externas)
   js/app.js         Núcleo: sesión, menú, modales, formularios
   js/views.js       Pantallas
   js/actions.js     Formularios, validaciones y operaciones
