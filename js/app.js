@@ -31,7 +31,7 @@ const SEVERIDAD = [['menor', 'Menor (no afecta el vuelo)'], ['mayor', 'Mayor (re
 const App = {
   me: null,
   route: [],
-  ui: { calDate: U.today(), calView: 'semana', calAc: '', resFilter: 'todas', vFilter: {}, acTab: 'resumen', repMeses: 12, fuelAc: '' },
+  ui: { calDate: U.today(), calView: 'semana', calAc: '', maintAc: '', resFilter: 'todas', vFilter: {}, acTab: 'resumen', repMeses: 12, fuelAc: '' },
   charts: [],
 
   init() {
@@ -121,8 +121,6 @@ const App = {
       const b = n.badge && (!n.badgeRoles || n.badgeRoles.includes(this.me.rol)) ? n.badge() : 0;
       return `<a href="#/${n.r}" class="${active ? 'active' : ''}"><span class="ico">${n.ico}</span>${n.t}${b ? `<span class="badge-n">${b}</span>` : ''}</a>`;
     }).join('');
-    const alerts = DB.alerts(this.me).filter(a => a.nivel === 'danger').length;
-    document.getElementById('bellCount').textContent = alerts || '';
   },
 
   render() {

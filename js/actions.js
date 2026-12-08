@@ -6,6 +6,7 @@ const Actions = {
 
   /* ---------------- Calendario ---------------- */
   'cal-view'(d) { App.ui.calView = d.v; App.refresh(); },
+  'maint-ac'(d) { App.ui.maintAc = d.ac; App.refresh(); window.scrollTo(0, 0); },
   'cal-ac'(d) { App.ui.calAc = d.ac; if (d.ac && App.ui.calView !== 'lista') App.ui.calView = 'semana'; App.refresh(); },
   'cal-today'() { App.ui.calDate = U.today(); App.refresh(); },
   'cal-move'(d) { App.ui.calDate = U.isoDate(U.addDays(App.ui.calDate, Number(d.n) * (App.ui.calView === 'semana' ? 7 : 1))); App.refresh(); },

@@ -399,14 +399,21 @@ const Views = {
   },
 
   mantenimiento() {
+    const selAc = App.ui.maintAc && DB.ac(App.ui.maintAc);
+    const acBar = `<div class="toolbar ac-picker ac-picker-lg">
+      <button class="btn ${selAc ? '' : 'active'}" data-action="maint-ac" data-ac="">Todas</button>
+      ${DB.s.aircraft.map(ac => `<button class="btn ${selAc && selAc.id === ac.id ? 'active' : ''}" data-action="maint-ac" data-ac="${ac.id}"><span class="dot" style="background:${ac.color}"></span> ${U.esc(ac.matricula)}</button>`).join('')}
+    </div>`;
+    const topBar = `<div class="toolbar"><span class="spacer"></span>
+        <button class="btn" data-action="squawk-new" data-ac="${selAc ? selAc.id : ''}">⚠ Reportar novedad</button>
+        ${App.canMaint ? `<button class="btn" data-action="export-maint">⬇ CSV</button><button class="btn btn-accent" data-action="maint-new" data-ac="${selAc ? selAc.id : ''}">+ Registrar trabajo</button>` : ''}</div>`;
+    if (selAc) return { title: 'Mantenimiento', html: topBar + acBar + this.maintFicha(selAc) };
     const tbo = DB.s.aircraft.map(a => `<tr><td><b>${U.esc(a.matricula)}</b></td><td>${U.esc(a.motor)}</td><td class="num">${U.num(a.motorTSO)}</td><td class="num">${U.int(a.motorTBO)}</td><td style="min-width:140px">${App.progress(a.motorTSO / a.motorTBO * 100, a.motorTSO >= a.motorTBO ? 'danger' : a.motorTBO - a.motorTSO < 100 ? 'warn' : 'info')}<div class="small">${U.num(a.motorTBO - a.motorTSO)} h restantes</div></td>
       <td class="num">${U.num(a.heliceTSO)} / ${U.int(a.heliceTBO)}</td></tr>`);
     const yearStart = U.today().slice(0, 4) + '-01-01';
     const cost = DB.s.maintRecords.filter(r => r.fecha >= yearStart).reduce((t, r) => t + Number(r.costo || 0), 0);
     const open = DB.s.squawks.filter(q => q.estado === 'abierta');
-    const html = `<div class="toolbar"><span class="spacer"></span>
-        <button class="btn" data-action="squawk-new">⚠ Reportar novedad</button>
-        ${App.canMaint ? '<button class="btn" data-action="export-maint">⬇ CSV</button><button class="btn btn-accent" data-action="maint-new">+ Registrar trabajo</button>' : ''}</div>
+    const html = topBar + acBar + `
       <div class="grid g4">
         <div class="card kpi ${DB.s.aircraft.some(a => !DB.aircraftStatus(a).ok) ? 'accent' : ''}"><div class="label">Aeronaves en tierra</div><div class="value">${DB.s.aircraft.filter(a => !DB.aircraftStatus(a).ok).length}</div></div>
         <div class="card kpi"><div class="label">Tareas vencidas / próximas</div><div class="value">${DB.s.maintItems.filter(i => DB.itemStatus(i).estado === 'vencido').length} / ${DB.s.maintItems.filter(i => DB.itemStatus(i).estado === 'proximo').length}</div></div>
@@ -418,6 +425,44 @@ const Views = {
       <div class="card section"><div class="card-head"><h3>Motores y hélices (TBO)</h3></div>${App.table(['Aeronave', 'Motor', { t: 'TSO motor', c: 'num' }, { t: 'TBO', c: 'num' }, 'Avance', { t: 'Hélice TSO/TBO', c: 'num' }], tbo)}</div>
       <div class="card section"><div class="card-head"><h3>Historial de trabajos</h3></div>${this.maintRecordsTable(DB.s.maintRecords)}</div>`;
     return { title: 'Mantenimiento', html };
+  },
+
+  // Ficha de mantenimiento de una aeronave
+  maintFicha(ac) {
+    const st = DB.aircraftStatus(ac);
+    const items = DB.s.maintItems.filter(i => i.aircraftId === ac.id).map(i => DB.itemStatus(i));
+    const open = DB.s.squawks.filter(q => q.aircraftId === ac.id && q.estado === 'abierta');
+    const recs = DB.s.maintRecords.filter(r => r.aircraftId === ac.id);
+    const yearStart = U.today().slice(0, 4) + '-01-01';
+    const cost = recs.filter(r => r.fecha >= yearStart).reduce((t, r) => t + Number(r.costo || 0), 0);
+    const last = recs.slice().sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+    const tboPct = ac.motorTBO ? ac.motorTSO / ac.motorTBO * 100 : 0;
+    const hPct = ac.heliceTBO ? ac.heliceTSO / ac.heliceTBO * 100 : 0;
+    const statusBox = !st.ok ? `<div class="msg danger"><b>Aeronave no disponible para vuelo:</b><ul>${st.reasons.map(r => `<li>${U.esc(r)}</li>`).join('')}</ul></div>` : st.warnings.length ? `<div class="msg warn"><b>Avisos:</b><ul>${st.warnings.map(r => `<li>${U.esc(r)}</li>`).join('')}</ul></div>` : '<div class="msg ok">Aeronave operativa, sin observaciones.</div>';
+    return `<div class="hero">
+        ${App.sil('#f5b301')}
+        <div><div class="ac-reg">${U.esc(ac.matricula)}</div><div class="muted">${U.esc(ac.fabricante)} ${U.esc(ac.modelo)} · ${ac.anio || ''} · S/N ${U.esc(ac.serie || '—')}</div><div style="margin-top:6px">${App.acBadge(ac)}</div></div>
+        <div class="hero-stats">
+          <div class="hs"><div class="l">Horómetro</div><div class="v">${U.num(ac.hobbs)}</div></div>
+          <div class="hs"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
+          <div class="hs"><div class="l">TT fuselaje</div><div class="v">${U.num(ac.horasFuselaje)}</div></div>
+        </div></div>
+      <div class="toolbar"><a class="btn btn-sm" href="#/aeronave/${ac.id}">Ver ficha completa de la aeronave →</a></div>
+      ${statusBox}
+      <div class="grid g4 section">
+        <div class="card kpi"><div class="label">Tareas vencidas / próximas</div><div class="value">${items.filter(x => x.estado === 'vencido').length} / ${items.filter(x => x.estado === 'proximo').length}</div><div class="sub">${items.length} tareas en el programa</div></div>
+        <div class="card kpi"><div class="label">Novedades abiertas</div><div class="value">${open.length}</div><div class="sub">${open.filter(q => q.severidad === 'grounding').length} impiden el vuelo</div></div>
+        <div class="card kpi"><div class="label">Último trabajo</div><div class="value" style="font-size:20px">${last ? U.fmtDate(last.fecha) : '—'}</div><div class="sub">${last ? U.esc(last.descripcion) : 'Sin registros'}</div></div>
+        <div class="card kpi"><div class="label">Costo ${U.today().slice(0, 4)}</div><div class="value">${App.isPilot ? '—' : U.money(cost)}</div><div class="sub">${recs.length} trabajos en total</div></div>
+      </div>
+      <div class="card section"><div class="card-head"><h3>Motor y hélice</h3></div>
+        <dl class="dl"><dt>Motor</dt><dd>${U.esc(ac.motor || '—')}</dd><dt>Hélice</dt><dd>${U.esc(ac.helice || '—')}</dd></dl>
+        <div class="section"><div class="ac-row"><span>Motor · TSO ${U.num(ac.motorTSO)} h de TBO ${U.int(ac.motorTBO)} h</span><b>${U.num(ac.motorTBO - ac.motorTSO)} h restantes</b></div>${App.progress(tboPct, tboPct >= 100 ? 'danger' : tboPct > 90 ? 'warn' : 'info')}</div>
+        <div class="section"><div class="ac-row"><span>Hélice · TSO ${U.num(ac.heliceTSO)} h de TBO ${U.int(ac.heliceTBO)} h</span><b>${U.num(ac.heliceTBO - ac.heliceTSO)} h restantes</b></div>${App.progress(hPct, hPct >= 100 ? 'danger' : hPct > 90 ? 'warn' : 'info')}</div>
+      </div>
+      <div class="section">${this.maintItemsTable(ac.id)}</div>
+      <div class="section">${this.squawkTable(DB.s.squawks.filter(q => q.aircraftId === ac.id), true)}</div>
+      <div class="card section"><div class="card-head"><h3>Historial de trabajos</h3></div>${this.maintRecordsTable(recs)}</div>`;
   },
 
   /* ============================ COMBUSTIBLE ============================ */
