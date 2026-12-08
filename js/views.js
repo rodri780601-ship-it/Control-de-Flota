@@ -229,7 +229,18 @@ const Views = {
         <div class="card kpi"><div class="label">Aterrizajes</div><div class="value">${tot.at}</div></div>
         <div class="card kpi"><div class="label">Combustible cargado</div><div class="value">${U.int(tot.l)} L</div><div class="sub">Aceite agregado: ${U.num(tot.q)} qt</div></div>
       </div>
-      <div class="card section">${App.table(['Fecha', 'Aeronave', ...(App.isPilot ? [] : ['Piloto']), 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'Comb.', c: 'num' }, { t: 'L/h', c: 'num' }, { t: 'Aceite qt', c: 'num' }, { t: 'Cargo', c: 'num' }, ''], rows, 'No hay vuelos registrados en este período.')}</div>`;
+      <div class="card section">${App.table(['Fecha', 'Aeronave', ...(App.isPilot ? [] : ['Piloto']), 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'Comb.', c: 'num' }, { t: 'L/h', c: 'num' }, { t: 'Aceite qt', c: 'num' }, { t: 'Cargo', c: 'num' }, ''], rows, 'No hay vuelos registrados en este período.')}</div>
+      <div class="card section"><div class="card-head"><h3>¿Qué significa cada columna?</h3></div>
+        <dl class="dl small">
+          <dt>Horómetro</dt><dd>Lectura del horómetro (Hobbs) al inicio y al final del vuelo. Mide el tiempo real con el motor encendido: una hora de reloj es una hora de horómetro.</dd>
+          <dt>Tiempo</dt><dd>Horas voladas según el horómetro (final − inicial). Normalmente es la base para cobrar el vuelo.</dd>
+          <dt>Tach</dt><dd>Horas de tacómetro del vuelo. El tacómetro avanza según las revoluciones del motor (RPM): en crucero avanza casi como el reloj y en ralentí o rodaje más lento, por eso suele marcar algo menos que el horómetro. Se usa para programar el mantenimiento (aceite cada 50 h, inspección de 100 h), controlar las horas del motor y la hélice (TSO/TBO) y calcular el consumo de aceite.</dd>
+          <dt>Aterr.</dt><dd>Cantidad de aterrizajes realizados en el vuelo.</dd>
+          <dt>Comb.</dt><dd>Litros de combustible cargados para el vuelo.</dd>
+          <dt>L/h</dt><dd>Consumo real de combustible en litros por hora, calculado con el combustible al inicio menos el remanente informado al terminar.</dd>
+          <dt>Aceite qt</dt><dd>Aceite agregado en el vuelo, en cuartos de galón (1 qt ≈ 0,95 L).</dd>
+          <dt>Cargo</dt><dd>Monto cobrado al piloto por el vuelo según la tarifa de la aeronave, más el combustible si corresponde.</dd>
+        </dl></div>`;
     return {
       title: 'Bitácora de vuelos', html,
       after() {

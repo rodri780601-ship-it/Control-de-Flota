@@ -25,6 +25,11 @@ const DB = {
       .forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
     d.config = Object.assign(Seed.defaultConfig(), d.config || {});
     if (!d.fuelStock) d.fuelStock = { litros: 0, capacidad: 5000 };
+    // Nombres de personas en vez de cargos (datos de ejemplo antiguos)
+    const renames = { 'Presidente del Club': 'Andrés Valenzuela', 'Jefe de Mantenimiento': 'Ricardo Pérez' };
+    let changed = false;
+    d.users.forEach(u => { if (renames[u.nombre]) { u.nombre = renames[u.nombre]; changed = true; } });
+    if (changed) this.save();
   },
   reset() { this.s = Seed.build(); this.save(); },
 
@@ -258,8 +263,8 @@ const Seed = {
     /* ---- Usuarios ---- */
     const h = p => U.sha256(p);
     const allIds = s.aircraft.map(a => a.id);
-    s.users.push({ id: U.uid(), usuario: 'admin', pass: h('admin123'), rol: 'admin', nombre: 'Presidente del Club', rut: '', email: 'presidencia@club.cl', telefono: '', licTipo: 'Piloto privado de avión', licNumero: '', licVence: dPlus(400), medClase: 'Clase 2', medVence: dPlus(300), horasTotales: 1250, habilitaciones: allIds, activo: true, vuela: true, socioDesde: '2008-03-01' });
-    s.users.push({ id: U.uid(), usuario: 'taller', pass: h('taller123'), rol: 'mecanico', nombre: 'Jefe de Mantenimiento', rut: '', email: 'taller@club.cl', telefono: '', habilitaciones: [], activo: true, horasTotales: 0 });
+    s.users.push({ id: U.uid(), usuario: 'admin', pass: h('admin123'), rol: 'admin', nombre: 'Andrés Valenzuela', rut: '', email: 'avalenzuela@club.cl', telefono: '', licTipo: 'Piloto privado de avión', licNumero: '', licVence: dPlus(400), medClase: 'Clase 2', medVence: dPlus(300), horasTotales: 1250, habilitaciones: allIds, activo: true, vuela: true, socioDesde: '2008-03-01' });
+    s.users.push({ id: U.uid(), usuario: 'taller', pass: h('taller123'), rol: 'mecanico', nombre: 'Ricardo Pérez', rut: '', email: 'taller@club.cl', telefono: '', habilitaciones: [], activo: true, horasTotales: 0 });
     const pilotDefs = [
       ['jsoto', 'Javiera Soto', 'Piloto privado de avión', 'Instructora de vuelo', [CVA, CVB, CVC, CVD, CVE], 380, 2100, 210],
       ['mrojas', 'Martín Rojas', 'Piloto privado de avión', '', [CVA, CVB, CVC], 260, 160, 12],
