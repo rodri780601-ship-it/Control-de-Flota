@@ -57,6 +57,7 @@ def validar(roles):
     for h in C.HALLAZGOS_REGISTRO:
         if h["sev"] not in C.SEVERIDADES:
             errs.append(f"hallazgo con severidad no válida: {h['sev']} · {h['texto'][:50]}")
+    errs += validar_plan(roles)
     ids = [c.get("id") for r in roles for c in r["CASOS"]]
     for x in sorted({i for i in ids if ids.count(i) > 1}):
         errs.append(f"id de caso duplicado: {x}")
@@ -68,6 +69,24 @@ def validar(roles):
                 for p in pats:
                     if re.search(p, txt):
                         errs.append(f"{r['meta']['clave']}: variante de nombre de rol «{re.search(p, txt).group(0)}» (use «{rol}»)")
+    return errs
+
+
+def validar_plan(roles):
+    """PROBLEMAS.md y PLAN_MEJORA.md: mismo conjunto de P-xxx (el plan sólo de los abiertos) y todo H-xx cubierto."""
+    carpeta = C.RAIZ_DOC / "05_Problema_PlanMejora"
+    fp, fm = carpeta / "PROBLEMAS.md", carpeta / "PLAN_MEJORA.md"
+    if not (fp.exists() and fm.exists()):
+        return [] if not carpeta.exists() else ["05_Problema_PlanMejora: falta PROBLEMAS.md o PLAN_MEJORA.md"]
+    prob = fp.read_text(encoding="utf-8")
+    abiertos_txt = prob.split("## Cerrados")[0]
+    abiertos = set(re.findall(r"^\| (P-\d{3}) \|", abiertos_txt, re.M))
+    todos = set(re.findall(r"\bP-\d{3}\b", prob))
+    plan = set(re.findall(r"\bP-\d{3}\b", fm.read_text(encoding="utf-8")))
+    errs = [f"PLAN_MEJORA cita {p}, que no está en PROBLEMAS" for p in sorted(plan - todos)]
+    errs += [f"{p} está abierto en PROBLEMAS y no tiene plan" for p in sorted(abiertos - plan)]
+    hs = {h["id"] for h in C.hallazgos(roles)}
+    errs += [f"{h} no está en ningún problema" for h in sorted(hs - set(re.findall(r"\bH-\d{2}\b", prob)))]
     return errs
 
 

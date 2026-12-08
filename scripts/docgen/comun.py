@@ -208,7 +208,8 @@ HALLAZGOS_DESCARTADOS = [
      "licVence = hoy + 400 días (js/store.js:284) y DB.pilotStatus avisa sólo si faltan ≤ avisoDias o ya venció (js/store.js:156-163); "
      "la vista Mi perfil muestra esos avisos para todo perfil que vuela (js/views.js:729, 734, 736). Sin aviso es lo correcto."],
     ["Vista Día de Reservas muestra la hora actual (02-adm-reservas.png)",
-     "No es defecto: la línea de hora actual es intencional; sólo hace que la captura no sea reproducible byte a byte."],
+     "No se trata como defecto de la app: la vista Día marca la hora del momento de la captura, por lo que la imagen no se "
+     "reproduce igual en otra corrida. No lo comprobé en el código."],
 ]
 
 AVISOS = []

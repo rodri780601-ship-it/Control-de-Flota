@@ -26,7 +26,14 @@ Versión 1 · 8 de diciembre de 2026. Generada desde código: no edite los DOCX/
 - Cobertura: 60 de 60 funcionalidades (100 %)
 
 Páginas de cada PDF:
-- (se completa al correr scripts/exportar_pdf.py)
+- `Analisis_Sistema.pdf`: 17 páginas
+- `Casos_de_Uso_Administrador.pdf`: 36 páginas
+- `Casos_de_Uso_Mantenimiento.pdf`: 15 páginas
+- `Casos_de_Uso_Piloto.pdf`: 12 páginas
+- `Checklist_QA.pdf`: 37 páginas
+- `Manual_Rol_Administrador.pdf`: 53 páginas
+- `Manual_Rol_Mantenimiento.pdf`: 22 páginas
+- `Manual_Rol_Piloto.pdf`: 18 páginas
 
 ## Cómo se regenera
 ```
@@ -34,3 +41,5 @@ python scripts/generar_documentacion.py   # DOCX, XLSX y README; corre la valida
 python scripts/exportar_pdf.py            # PDF en _pdf/ (Word por COM o LibreOffice) y reescribe/verifica este README
 ```
 Los contenidos por rol están en `scripts/docgen/roles/<rol>.py`; la base común en `scripts/docgen/comun.py`.
+
+Estado de las cifras: verificado el 8 de diciembre de 2026 por scripts/exportar_pdf.py (recalculadas desde los módulos y los PDF y comparadas con este archivo).
