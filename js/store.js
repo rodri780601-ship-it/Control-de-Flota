@@ -118,9 +118,6 @@ const DB = {
     });
     if (ac.motorTBO && ac.motorTSO >= ac.motorTBO) warnings.push('Motor alcanzó el TBO');
     else if (ac.motorTBO && ac.motorTBO - ac.motorTSO <= 100) warnings.push(`Motor a ${U.num(ac.motorTBO - ac.motorTSO)} h del TBO`);
-    if (ac.combActualL < ac.combCapL * 0.25) warnings.push('Combustible bajo a bordo');
-    const oil = this.oilRate(ac.id);
-    if (ac.aceiteConsumoMaxQtH && oil.rate > ac.aceiteConsumoMaxQtH) warnings.push(`Consumo de aceite alto (${U.num(oil.rate, 2)} qt/h)`);
     return { ok: reasons.length === 0, reasons, warnings };
   },
 

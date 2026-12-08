@@ -68,13 +68,11 @@ const Views = {
 
   acCard(ac, compact = false) {
     const st = DB.aircraftStatus(ac);
-    const full = !compact; // versión resumida: sin combustible, aceite ni próxima reserva
+    const full = !compact; // versión resumida: sin próxima reserva
     const items = DB.s.maintItems.filter(i => i.aircraftId === ac.id).map(i => ({ i, st: DB.itemStatus(i) }));
     const byH = items.filter(x => x.st.remH !== null).sort((a, b) => a.st.remH - b.st.remH)[0];
     const next = DB.s.reservations.filter(r => r.aircraftId === ac.id && r.fin >= U.isoDT(new Date()) && ['pendiente', 'confirmada'].includes(r.estado)).sort((a, b) => a.inicio < b.inicio ? -1 : 1)[0];
-    const oil = DB.oilRate(ac.id);
     const pctM = byH ? 100 - (byH.st.remH / byH.i.intervaloHoras) * 100 : 0;
-    const autonomia = Math.max(0, ac.combActualL / ac.consumoLh);
     return `<div class="card ac-card" data-action="go" data-href="#/aeronave/${ac.id}" style="--c:${ac.color}">
       <div class="ac-top">
         <div><div class="ac-reg">${U.esc(ac.matricula)}</div><div class="ac-model">${U.esc(ac.fabricante)} ${U.esc(ac.modelo)}</div></div>
@@ -86,14 +84,9 @@ const Views = {
           <div class="ac-stat"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
           <div class="ac-stat"><div class="l">Motor TSO</div><div class="v">${U.int(ac.motorTSO)}</div></div>
         </div>
-        ${full ? `<div>
-          <div class="ac-row"><span>⛽ Combustible a bordo</span><b>${U.int(ac.combActualL)} / ${U.int(ac.combCapL)} L · ${U.num(autonomia)} h</b></div>
-          ${App.gauge(ac.combActualL, ac.combCapL)}
-        </div>` : ''}
         ${byH ? `<div><div class="ac-row"><span>🔧 ${U.esc(byH.i.nombre)}</span><b>${byH.st.remH <= 0 ? 'VENCIDO' : U.num(byH.st.remH) + ' h'}</b></div>
           ${App.progress(pctM, byH.st.estado === 'vencido' ? 'danger' : byH.st.estado === 'proximo' ? 'warn' : '')}</div>` : ''}
-        ${full ? `<div class="ac-row"><span>🛢 Aceite</span><b>${U.num(oil.rate, 2)} qt/h · ${U.num(oil.horas)} h desde cambio</b></div>
-        <div class="ac-row"><span>📅 Próxima reserva</span><b>${next ? U.fmtDT(next.inicio) + ' · ' + U.esc(DB.userName(next.pilotId).split(' ')[0]) : '—'}</b></div>` : ''}
+        ${full ? `<div class="ac-row"><span>📅 Próxima reserva</span><b>${next ? U.fmtDT(next.inicio) + ' · ' + U.esc(DB.userName(next.pilotId).split(' ')[0]) : '—'}</b></div>` : ''}
         ${st.reasons.length || st.warnings.length ? `<div class="ac-alerts">${st.reasons.slice(0, 2).map(r => `<div style="color:var(--danger)">⛔ ${U.esc(r)}</div>`).join('')}${st.warnings.slice(0, 2).map(r => `<div style="color:var(--warn)">⚠ ${U.esc(r)}</div>`).join('')}</div>` : ''}
       </div>
     </div>`;
@@ -261,14 +254,13 @@ const Views = {
     if (!ac) return { title: 'Aeronave', html: '<div class="empty">Aeronave no encontrada.</div>' };
     const st = DB.aircraftStatus(ac);
     const tab = App.ui.acTab;
-    const tabs = [['resumen', 'Resumen'], ['mant', 'Mantenimiento'], ['comb', 'Combustible'], ['aceite', 'Aceite'], ['vuelos', 'Vuelos'], ['nov', 'Novedades'], ['docs', 'Documentos']];
+    const tabs = [['resumen', 'Resumen'], ['mant', 'Mantenimiento'], ['comb', 'Combustible'], ['vuelos', 'Vuelos'], ['nov', 'Novedades'], ['docs', 'Documentos']];
     const hero = `<div class="hero">
       ${App.sil('#f5b301')}
       <div><div class="ac-reg">${U.esc(ac.matricula)}</div><div class="muted">${U.esc(ac.fabricante)} ${U.esc(ac.modelo)} · ${ac.anio || ''} · ${ac.asientos} plazas</div><div style="margin-top:6px">${App.acBadge(ac)}</div></div>
       <div class="hero-stats">
         <div class="hs"><div class="l">Horómetro</div><div class="v">${U.num(ac.hobbs)}</div></div>
         <div class="hs"><div class="l">Tacómetro</div><div class="v">${U.num(ac.tach)}</div></div>
-        <div class="hs"><div class="l">Combustible</div><div class="v">${U.int(ac.combActualL)} L</div></div>
         <div class="hs"><div class="l">Tarifa</div><div class="v">${U.money(ac.tarifaHora)}</div></div>
       </div></div>`;
     const tools = `<div class="toolbar">
@@ -276,8 +268,7 @@ const Views = {
       ${App.isPilot ? `<button class="btn btn-sm btn-accent" data-action="res-new" data-ac="${ac.id}">Reservar</button>` : ''}
       <button class="btn btn-sm" data-action="squawk-new" data-ac="${ac.id}">⚠ Reportar novedad</button>
       <button class="btn btn-sm" data-action="fuel-new" data-ac="${ac.id}">⛽ Carga combustible</button>
-      <button class="btn btn-sm" data-action="oil-new" data-ac="${ac.id}">🛢 Aceite</button>
-      ${App.canMaint ? `<button class="btn btn-sm" data-action="fuel-adjust" data-ac="${ac.id}">📏 Medición</button><button class="btn btn-sm" data-action="maint-new" data-ac="${ac.id}">🔧 Registrar mantenimiento</button>` : ''}
+      ${App.canMaint ? `<button class="btn btn-sm" data-action="maint-new" data-ac="${ac.id}">🔧 Registrar mantenimiento</button>` : ''}
       ${App.isAdmin ? `<button class="btn btn-sm btn-primary" data-action="ac-edit" data-id="${ac.id}">Editar</button>` : ''}
     </div>`;
     const statusBox = !st.ok ? `<div class="msg danger"><b>Aeronave no disponible para vuelo:</b><ul>${st.reasons.map(r => `<li>${U.esc(r)}</li>`).join('')}</ul></div>` : st.warnings.length ? `<div class="msg warn"><b>Avisos:</b><ul>${st.warnings.map(r => `<li>${U.esc(r)}</li>`).join('')}</ul></div>` : '<div class="msg ok">Aeronave operativa, sin observaciones.</div>';
@@ -303,7 +294,6 @@ const Views = {
           <dt>Uso promedio</dt><dd>${U.num(use)} h tach por mes (últimos 90 días)</dd></dl>
           <div class="section"><div class="ac-row"><span>Motor · TSO ${U.num(ac.motorTSO)} h de TBO ${U.int(ac.motorTBO)} h</span><b>${U.num(ac.motorTBO - ac.motorTSO)} h restantes</b></div>${App.progress(tboPct, tboPct >= 100 ? 'danger' : tboPct > 90 ? 'warn' : 'info')}</div>
           <div class="section"><div class="ac-row"><span>Hélice · TSO ${U.num(ac.heliceTSO)} h de TBO ${U.int(ac.heliceTBO)} h</span><b>${U.num(ac.heliceTBO - ac.heliceTSO)} h restantes</b></div>${App.progress(hPct, hPct >= 100 ? 'danger' : hPct > 90 ? 'warn' : 'info')}</div>
-          <div class="section"><div class="ac-row"><span>Combustible a bordo</span><b>${U.int(ac.combActualL)} L · autonomía ≈ ${U.num(ac.combActualL / ac.consumoLh)} h</b></div>${App.gauge(ac.combActualL, ac.combCapL)}</div>
         </div>
         <div class="card span2"><div class="card-head"><h3>Horas voladas por mes</h3></div><canvas class="chart" id="chAcMes"></canvas></div>
       </div>`;
@@ -316,8 +306,7 @@ const Views = {
     if (tab === 'comb') {
       const logs = DB.s.fuelLogs.filter(l => l.aircraftId === ac.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 40);
       const real = DB.fuelRate(ac.id);
-      body = `<div class="grid g3"><div class="card kpi"><div class="label">A bordo</div><div class="value">${U.int(ac.combActualL)} L</div>${App.gauge(ac.combActualL, ac.combCapL)}</div>
-        <div class="card kpi"><div class="label">Consumo nominal</div><div class="value">${U.num(ac.consumoLh)} L/h</div><div class="sub">${U.num(U.L2G(ac.consumoLh))} GPH</div></div>
+      body = `<div class="grid g2"><div class="card kpi"><div class="label">Consumo nominal</div><div class="value">${U.num(ac.consumoLh)} L/h</div><div class="sub">${U.num(U.L2G(ac.consumoLh))} GPH</div></div>
         <div class="card kpi"><div class="label">Consumo real (últ. 10 vuelos)</div><div class="value">${U.num(real)} L/h</div><div class="sub">${real ? (real > ac.consumoLh ? '+' : '') + U.num((real / ac.consumoLh - 1) * 100, 0) + '% vs nominal' : 'Sin datos'}</div></div></div>
         <div class="card section"><div class="card-head"><h3>Consumo real por vuelo (L/h)</h3></div><canvas class="chart" id="chAcFuel"></canvas></div>
         <div class="card section"><div class="card-head"><h3>Cargas y ajustes</h3></div>${this.fuelLogTable(logs)}</div>`;
@@ -325,14 +314,6 @@ const Views = {
         const fl = flights.filter(f => f.consumoLh > 0).slice(0, 30).reverse();
         Charts.line(document.getElementById('chAcFuel'), { labels: fl.map(f => U.fmtDate(f.fecha).slice(0, 5)), series: [{ name: 'Consumo real', color: ac.color, values: fl.map(f => f.consumoLh) }], ref: { value: ac.consumoLh, label: 'Nominal' } });
       });
-    }
-    if (tab === 'aceite') {
-      const oil = DB.oilRate(ac.id);
-      const logs = DB.s.oilLogs.filter(l => l.aircraftId === ac.id).sort((a, b) => b.tach - a.tach);
-      body = `<div class="grid g3"><div class="card kpi"><div class="label">Consumo desde el último cambio</div><div class="value">${U.num(oil.rate, 2)} qt/h</div><div class="sub">Máximo aceptable: ${ac.aceiteConsumoMaxQtH} qt/h</div></div>
-        <div class="card kpi"><div class="label">Horas desde el cambio</div><div class="value">${U.num(oil.horas)} h</div><div class="sub">Último cambio a ${U.num(oil.desdeTach)} h tach</div></div>
-        <div class="card kpi"><div class="label">Aceite agregado</div><div class="value">${U.num(oil.added)} qt</div><div class="sub">Capacidad ${ac.aceiteCapQt} qt · mín. ${ac.aceiteMinQt} qt</div></div></div>
-        <div class="card section"><div class="card-head"><h3>Registro de aceite</h3></div>${this.oilLogTable(logs)}</div>`;
     }
     if (tab === 'vuelos') {
       body = `<div class="card">${App.table(['Fecha', 'Piloto', 'Ruta', { t: 'Horómetro', c: 'num' }, { t: 'Tiempo', c: 'num' }, { t: 'Tach', c: 'num' }, { t: 'Aterr.', c: 'num' }, { t: 'L/h', c: 'num' }, 'Novedades'],
@@ -424,23 +405,20 @@ const Views = {
     const rows = s.aircraft.map(a => {
       const real = DB.fuelRate(a.id);
       const diff = real ? (real / a.consumoLh - 1) * 100 : null;
-      const aut = Math.max(0, (a.combActualL - a.combCapL + a.combUsableL) / a.consumoLh);
-      return `<tr><td><span class="dot" style="background:${a.color}"></span> <b>${U.esc(a.matricula)}</b></td><td style="min-width:130px">${App.gauge(a.combActualL, a.combCapL)}</td><td class="num"><b>${U.int(a.combActualL)}</b> / ${U.int(a.combCapL)} L</td>
-        <td class="num">${U.num(aut)} h</td><td class="num">${U.num(a.consumoLh)}</td><td class="num">${real ? U.num(real) : '—'}</td>
+      return `<tr><td><span class="dot" style="background:${a.color}"></span> <b>${U.esc(a.matricula)}</b></td><td class="num">${U.num(a.consumoLh)}</td><td class="num">${real ? U.num(real) : '—'}</td>
         <td class="num">${diff === null ? '—' : `<span style="color:${Math.abs(diff) > 12 ? 'var(--danger)' : 'inherit'}">${diff > 0 ? '+' : ''}${U.num(diff, 0)}%</span>`}</td>
-        <td><div class="actions"><button class="btn btn-sm" data-action="fuel-new" data-ac="${a.id}">Cargar</button>${App.canMaint ? `<button class="btn btn-sm" data-action="fuel-adjust" data-ac="${a.id}">Medir</button>` : ''}</div></td></tr>`;
+        <td><div class="actions"><button class="btn btn-sm" data-action="fuel-new" data-ac="${a.id}">Cargar</button></div></td></tr>`;
     });
     const logs = s.fuelLogs.filter(l => !App.isPilot || l.userId === App.me.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 50);
     const html = `<div class="toolbar"><span class="spacer"></span>${App.isPilot ? '' : '<button class="btn" data-action="export-fuel">⬇ CSV</button>'}${App.isAdmin ? '<button class="btn" data-action="fuel-buy">🚚 Compra de AVGAS</button>' : ''}<button class="btn btn-accent" data-action="fuel-new">+ Registrar carga</button></div>
-      <div class="grid g4">
+      <div class="grid g3">
         <div class="card kpi accent"><div class="label">Estanque del club (AVGAS 100LL)</div><div class="value">${U.int(fs.litros)} L</div><div class="sub">Capacidad ${U.int(fs.capacidad)} L · mínimo ${U.int(DB.cfg.stockMinimo)} L</div>${App.progress(fs.litros / fs.capacidad * 100, fs.litros < DB.cfg.stockMinimo ? 'danger' : 'info')}</div>
         <div class="card kpi"><div class="label">Cargado este mes</div><div class="value">${U.int(lMes)} L</div><div class="sub">${mes.length} cargas</div></div>
         <div class="card kpi"><div class="label">Precio de referencia</div><div class="value">${U.money(DB.cfg.precioAvgas)}</div><div class="sub">por litro</div></div>
-        <div class="card kpi"><div class="label">Combustible en la flota</div><div class="value">${U.int(s.aircraft.reduce((t, a) => t + a.combActualL, 0))} L</div><div class="sub">a bordo de ${s.aircraft.length} aeronaves</div></div>
       </div>
-      <div class="card section"><div class="card-head"><h3>Combustible por aeronave y consumo</h3></div>
-        ${App.table(['Aeronave', 'Nivel', { t: 'A bordo', c: 'num' }, { t: 'Autonomía útil', c: 'num' }, { t: 'Nominal L/h', c: 'num' }, { t: 'Real L/h*', c: 'num' }, { t: 'Desvío', c: 'num' }, ''], rows)}
-        <p class="small muted">* Promedio de los últimos 10 vuelos, calculado con el combustible al inicio (a bordo + cargado) menos el remanente informado al terminar. La autonomía considera solo el combustible utilizable, sin reserva.</p></div>
+      <div class="card section"><div class="card-head"><h3>Consumo por aeronave</h3></div>
+        ${App.table(['Aeronave', { t: 'Nominal L/h', c: 'num' }, { t: 'Real L/h*', c: 'num' }, { t: 'Desvío', c: 'num' }, ''], rows)}
+        <p class="small muted">* Promedio de los últimos 10 vuelos, calculado con el combustible al inicio menos el remanente informado al terminar.</p></div>
       <div class="grid g2 section">
         <div class="card"><div class="card-head"><h3>Consumo real vs nominal (L/h)</h3></div><canvas class="chart" id="chFuelCmp"></canvas></div>
         <div class="card"><div class="card-head"><h3>Litros cargados por mes</h3></div><canvas class="chart" id="chFuelMes"></canvas></div>

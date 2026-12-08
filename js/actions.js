@@ -240,8 +240,7 @@ const Actions = {
         }
         form.querySelector('[name=severidad]').closest('label').style.display = d.reportar ? '' : 'none';
         form.querySelector('[name=combMontoPagado]').closest('label').style.display = d.combOrigen === 'externo_piloto' ? '' : 'none';
-        const libre = Math.max(0, ac.combCapL - ac.combActualL);
-        document.getElementById('fuelInfo').innerHTML = `A bordo según el último registro: <b>${U.int(ac.combActualL)} L</b> de ${U.int(ac.combCapL)} L (espacio libre ${U.int(libre)} L). Consumo típico ${U.num(ac.consumoLh)} L/h.`;
+        document.getElementById('fuelInfo').innerHTML = `Capacidad ${U.int(ac.combCapL)} L. Consumo típico ${U.num(ac.consumoLh)} L/h.`;
         const h = d.hobbsFin != null && d.hobbsIni != null ? d.hobbsFin - d.hobbsIni : 0;
         const t = d.tachFin != null && d.tachIni != null ? d.tachFin - d.tachIni : 0;
         if (h > 0) {
@@ -277,7 +276,6 @@ const Actions = {
     if (!App.isAdmin && Math.abs(d.hobbsIni - ac.hobbs) > 0.05) errors.push('El horómetro inicial no coincide con el último registrado. Avise al administrador.');
     if (d.fecha > U.today()) errors.push('La fecha del vuelo no puede ser futura');
     const cargado = Number(d.combCargadoL) || 0;
-    if (cargado > ac.combCapL - ac.combActualL + 5) errors.push(`La carga (${cargado} L) supera el espacio libre en estanques (${U.int(ac.combCapL - ac.combActualL)} L). Registre primero una medición si el nivel real es distinto.`);
     if (d.combOrigen === 'club' && cargado > DB.s.fuelStock.litros) errors.push(`El estanque del club solo tiene ${U.int(DB.s.fuelStock.litros)} L`);
     const combIni = Math.min(ac.combCapL, ac.combActualL + cargado);
     if (d.combRemanenteL != null && d.combRemanenteL > combIni) errors.push('El remanente no puede ser mayor que el combustible al inicio');
@@ -327,7 +325,7 @@ const Actions = {
       <dt>Piloto</dt><dd>${U.esc(DB.userName(f.pilotId))}</dd><dt>Ruta</dt><dd>${U.esc(f.origen)} → ${U.esc(f.destino)} · ${U.esc((RES_TIPOS.find(t => t[0] === f.tipo) || [, f.tipo || ''])[1])}</dd>
       <dt>Horómetro</dt><dd>${U.num(f.hobbsIni)} → ${U.num(f.hobbsFin)} (${U.num(f.hobbsFin - f.hobbsIni)} h)</dd><dt>Tacómetro</dt><dd>${U.num(f.tachIni)} → ${U.num(f.tachFin)} (${U.num(f.tachFin - f.tachIni)} h)</dd>
       <dt>Aterrizajes</dt><dd>${f.aterrizajes}</dd>
-      <dt>Combustible</dt><dd>A bordo ${U.int(f.combAntesL)} L + cargado ${U.int(f.combCargadoL)} L = ${U.int(f.combInicialL)} L · remanente ${f.combRemanenteL != null ? U.int(f.combRemanenteL) + ' L' : 'no informado'}</dd>
+      <dt>Combustible</dt><dd>Cargado ${U.int(f.combCargadoL)} L · remanente ${f.combRemanenteL != null ? U.int(f.combRemanenteL) + ' L' : 'no informado'}</dd>
       <dt>Consumo</dt><dd>${U.int(f.consumidoL)} L${f.consumoLh ? ` · ${U.num(f.consumoLh)} L/h` : ' (estimado)'}</dd>
       <dt>Aceite agregado</dt><dd>${U.num(f.aceiteQt)} qt</dd><dt>Novedades</dt><dd>${U.esc(f.novedades || 'Sin novedad')}</dd>
       ${App.isPilot && f.pilotId !== App.me.id ? '' : `<dt>Cargo</dt><dd>${U.money(f.costo)}</dd>`}</dl>
@@ -378,7 +376,7 @@ const Actions = {
         { n: 'heliceTBO', l: 'Hélice: TBO (h)', t: 'number', v: v.heliceTBO },
         { t: 'sec', l: 'Combustible y aceite' },
         { n: 'combCapL', l: 'Capacidad total combustible (L)', t: 'number', v: v.combCapL, req: 1 }, { n: 'combUsableL', l: 'Combustible utilizable (L)', t: 'number', v: v.combUsableL, req: 1 },
-        { n: 'consumoLh', l: 'Consumo típico (L/h)', t: 'number', step: '0.1', v: v.consumoLh, req: 1 }, { n: 'combActualL', l: 'Combustible a bordo ahora (L)', t: 'number', v: v.combActualL ?? 0 },
+        { n: 'consumoLh', l: 'Consumo típico (L/h)', t: 'number', step: '0.1', v: v.consumoLh, req: 1 }, 
         { n: 'aceiteCapQt', l: 'Capacidad de aceite (qt)', t: 'number', step: '0.5', v: v.aceiteCapQt }, { n: 'aceiteMinQt', l: 'Aceite mínimo para vuelo (qt)', t: 'number', step: '0.5', v: v.aceiteMinQt },
         { n: 'aceiteConsumoMaxQtH', l: 'Consumo de aceite máximo aceptable (qt/h)', t: 'number', step: '0.01', v: v.aceiteConsumoMaxQtH },
         { t: 'sec', l: 'Performance y tarifa' },
@@ -392,9 +390,9 @@ const Actions = {
         d.matricula = d.matricula.toUpperCase();
         if (DB.s.aircraft.some(a => a.matricula === d.matricula && a !== ac)) return 'Ya existe una aeronave con esa matrícula';
         if (d.combUsableL > d.combCapL) return 'El combustible utilizable no puede superar la capacidad total';
-        if (d.combActualL > d.combCapL) return 'El combustible a bordo no puede superar la capacidad';
         const crear = d.crearPrograma; delete d.crearPrograma;
-        ['horasFuselaje', 'motorTSO', 'heliceTSO', 'combActualL'].forEach(k => { if (d[k] == null) d[k] = 0; });
+        ['horasFuselaje', 'motorTSO', 'heliceTSO'].forEach(k => { if (d[k] == null) d[k] = 0; });
+        if (!ac) d.combActualL = 0;
         if (ac) { Object.assign(ac, d); DB.log(App.me.id, `Aeronave editada: ${ac.matricula}`); }
         else {
           const n = Object.assign({ id: U.uid(), docs: [{ id: U.uid(), nombre: 'Certificado de aeronavegabilidad', vence: '' }, { id: U.uid(), nombre: 'Seguro de responsabilidad civil', vence: '' }] }, d);
@@ -555,12 +553,11 @@ const Actions = {
       ],
       onInput(form) {
         const x = App.read(form), ac = DB.ac(x.aircraftId);
-        document.getElementById('fInfo').innerHTML = `A bordo: <b>${U.int(ac.combActualL)} L</b> de ${U.int(ac.combCapL)} L · espacio libre <b>${U.int(ac.combCapL - ac.combActualL)} L</b>. Estanque del club: ${U.int(DB.s.fuelStock.litros)} L.`;
+        document.getElementById('fInfo').innerHTML = `Estanque del club: ${U.int(DB.s.fuelStock.litros)} L.`;
         form.querySelector('[name=monto]').closest('label').style.display = x.origen === 'club' ? 'none' : '';
       },
       onSubmit(x) {
         const ac = DB.ac(x.aircraftId);
-        if (x.litros > ac.combCapL - ac.combActualL + 5) return `Supera el espacio libre en estanques (${U.int(ac.combCapL - ac.combActualL)} L). Si el nivel real es distinto, registre primero una medición.`;
         if (x.origen === 'club' && x.litros > DB.s.fuelStock.litros) return `El estanque del club solo tiene ${U.int(DB.s.fuelStock.litros)} L`;
         ac.combActualL = Math.min(ac.combCapL, ac.combActualL + x.litros);
         if (x.origen === 'club') DB.s.fuelStock.litros -= x.litros;
@@ -758,8 +755,8 @@ const Actions = {
   'export-flights'() { Actions.exportFlights(App.isPilot ? DB.s.flights.filter(f => f.pilotId === App.me.id) : DB.s.flights); },
   'export-flights-all'() { Actions.exportFlights(DB.s.flights); },
   exportFlights(list) {
-    U.csv([['Fecha', 'Aeronave', 'Piloto', 'Tipo', 'Origen', 'Destino', 'Horómetro inicial', 'Horómetro final', 'Horas de horómetro', 'Tach inicial', 'Tach final', 'Horas tach', 'Aterrizajes', 'Comb. a bordo L', 'Comb. cargado L', 'Origen comb.', 'Remanente L', 'Consumido L', 'L/h', 'Aceite qt', 'Cargo $', 'Novedades'],
-      ...list.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(f => [f.fecha, DB.acName(f.aircraftId), DB.userName(f.pilotId), f.tipo, f.origen, f.destino, f.hobbsIni, f.hobbsFin, U.round(f.hobbsFin - f.hobbsIni, 1), f.tachIni, f.tachFin, U.round(f.tachFin - f.tachIni, 1), f.aterrizajes, f.combAntesL, f.combCargadoL, f.combOrigen, f.combRemanenteL ?? '', f.consumidoL, f.consumoLh, f.aceiteQt, f.costo, f.novedades || ''])], `vuelos_${U.today()}.csv`);
+    U.csv([['Fecha', 'Aeronave', 'Piloto', 'Tipo', 'Origen', 'Destino', 'Horómetro inicial', 'Horómetro final', 'Horas de horómetro', 'Tach inicial', 'Tach final', 'Horas tach', 'Aterrizajes', 'Comb. cargado L', 'Origen comb.', 'Remanente L', 'Consumido L', 'L/h', 'Aceite qt', 'Cargo $', 'Novedades'],
+      ...list.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map(f => [f.fecha, DB.acName(f.aircraftId), DB.userName(f.pilotId), f.tipo, f.origen, f.destino, f.hobbsIni, f.hobbsFin, U.round(f.hobbsFin - f.hobbsIni, 1), f.tachIni, f.tachFin, U.round(f.tachFin - f.tachIni, 1), f.aterrizajes, f.combCargadoL, f.combOrigen, f.combRemanenteL ?? '', f.consumidoL, f.consumoLh, f.aceiteQt, f.costo, f.novedades || ''])], `vuelos_${U.today()}.csv`);
   },
   'export-maint'() {
     U.csv([['Fecha', 'Aeronave', 'Tipo', 'Descripción', 'Tach', 'CMA', 'OT', 'Días fuera', 'Costo $'],
